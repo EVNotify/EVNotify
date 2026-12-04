@@ -18,6 +18,8 @@
                 currentCommand: 0,
                 pendingSetupResponses: 0,
                 awaitingCommandResponse: false,
+                pollingSession: 0,
+                pollTimers: [],
                 setupDelay: 75,
                 commands: [
                     {
@@ -66,17 +68,16 @@
             },
             init() {
                 var self = this;
-
-                // listener to wakeup after standby mode
-                eventBus.$off('wakeup');
-                eventBus.$on('wakeup', () => self.inStandbyMode = false);
+                self.resetPolling();
+                self.inStandbyMode = false;
+                var session = self.pollingSession;
 
                 // unsubscribe from prior existing listener
                 bluetoothSerial.unsubscribe();
 
                 // subscribe to data
                 bluetoothSerial.subscribe('>', data => {
-                    if (self.inStandbyMode) return;
+                    if (session !== self.pollingSession || self.inStandbyMode) return;
                     // remove spaces
                     data = data.trim().replace(/\s/g, '');
                     console.log({
@@ -87,6 +88,8 @@
                         data,
                         akey: storage.getValue('akey')
                     });
+
+                    if (self.hasAdapterError(data)) return self.reinitialize(data);
 
                     if (!self.initFinished) {
                         if (self.offset + 1 < self.initCMD.length) {
@@ -107,7 +110,6 @@
                     if (!self.awaitingCommandResponse) return;
                     self.awaitingCommandResponse = false;
 
-                    if (self.hasAdapterError(data)) return self.reinitialize(data);
                     if (self.offset + 1 >= self.initCMD.length) {
                         // init of dongle finished, parse data and just send the OBD2 command
                         eventBus.$emit('obd2Data', self.parseData(data));
@@ -134,14 +136,32 @@
                     data.indexOf('7EC2600000000000000') !== -1;
             },
             reinitialize(data) {
-                this.offset = -1;
+                this.resetPolling();
+                eventBus.$emit('obd2Error', data);
+            },
+            stopPolling() {
+                this.pollingSession++;
+                this.pollTimers.forEach(timer => clearTimeout(timer));
+                this.pollTimers = [];
+                this.pendingSetupResponses = 0;
+                this.awaitingCommandResponse = false;
+            },
+            resetPolling() {
+                this.stopPolling();
+                this.offset = 0;
                 this.initFinished = false;
                 this.emptyResponses = 0;
                 this.failedCommandsInCycle = 0;
                 this.currentCommand = 0;
                 this.pendingSetupResponses = 0;
                 this.awaitingCommandResponse = false;
-                eventBus.$emit('obd2Error', data);
+            },
+            schedulePoll(callback, delay, session) {
+                var timer = setTimeout(() => {
+                    this.pollTimers = this.pollTimers.filter(entry => entry !== timer);
+                    if (session === this.pollingSession && !this.inStandbyMode) callback();
+                }, delay);
+                this.pollTimers.push(timer);
             },
             markCommandSuccess() {
                 this.emptyResponses = 0;
@@ -160,18 +180,22 @@
             },
             sendCurrentCommand() {
                 var self = this,
-                    command = self.getCurrentCommand();
+                    command = self.getCurrentCommand(),
+                    session = self.pollingSession;
                 var setupCommands = command.setupCommands || [];
 
                 self.pendingSetupResponses = setupCommands.length;
                 self.awaitingCommandResponse = (setupCommands.length === 0);
                 var runSetup = index => {
+                    if (session !== self.pollingSession || self.inStandbyMode) return;
                     if (index >= setupCommands.length) {
-                        setTimeout(() => bluetoothSerial.write(command.name + '\r'), command.delay);
+                        self.schedulePoll(() => bluetoothSerial.write(command.name + '\r'), command.delay, session);
                         return;
                     }
                     bluetoothSerial.write(setupCommands[index] + '\r', () => {
-                        setTimeout(() => runSetup(index + 1), self.setupDelay);
+                        if (session === self.pollingSession) {
+                            self.schedulePoll(() => runSetup(index + 1), self.setupDelay, session);
+                        }
                     }, err => console.error(err));
                 };
 
@@ -243,8 +267,8 @@
                                 CHARGING: parseInt(chargingBits.slice(0, 1)), // 7th bit of charging bits
                                 RAPID_CHARGE_PORT: parseInt(chargingBits.slice(1, 2)), // 6th bit of charging bits
                                 NORMAL_CHARGE_PORT: parseInt(chargingBits.slice(2, 3)), // 5th bit of charging bits,
-                                BATTERY_CELL_VOLTAGE_MAX: parseInt(extractedFourthData.slice(0, 2), 16) / 50, // first byte within 4th block
-                                BATTERY_CELL_VOLTAGE_MIN: parseInt(extractedFourthData.slice(2, 4), 16) / 50, // second byte within 4th block
+                                BATTERY_CELL_VOLTAGE_MAX: parseInt(extractedThirdData.slice(10, 12), 16) / 50, // sixth byte within 3rd block (PID byte X)
+                                BATTERY_CELL_VOLTAGE_MIN: parseInt(extractedFourthData.slice(0, 2), 16) / 50, // first byte within 4th block (PID byte Z)
                                 BATTERY_FAN_SPEED: parseInt(extractedFourthData.slice(6, 8), 16), // fourth byte within 4th block
                                 AUX_BATTERY_VOLTAGE: parseInt(extractedFourthData.slice(8, 10), 16) / 10, // 9th + 10th byte within fourth block divided by 10
                                 BATTERY_MIN_TEMPERATURE: helper.parseSigned(extractedSecondData.slice(8, 10), 16), // fifth byte within 2nd block
@@ -329,12 +353,17 @@
                 var self = this;
 
                 self.inStandbyMode = true;
+                self.stopPolling();
                 // unsubscribe, and emit low power mode command
                 bluetoothSerial.unsubscribe();
                 bluetoothSerial.write('ATLP\r', () => {
                     eventBus.$emit('standby');
                 }, err => eventBus.$emit('standby', err));
             }
+        },
+        beforeDestroy() {
+            this.stopPolling();
+            if (typeof bluetoothSerial !== 'undefined') bluetoothSerial.unsubscribe();
         }
     }
 </script>
