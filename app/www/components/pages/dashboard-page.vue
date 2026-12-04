@@ -347,9 +347,6 @@
             };
         },
         watch: {
-            'obd2Data.SOC_DISPLAY': 'estimate',
-            'obd2Data.CHARGING': 'estimate',
-            'obd2Data.DC_BATTERY_POWER': 'estimate',
             'initialized': 'initMessage',
             'communicationEstablished': 'communicationMessage'
         },
@@ -1048,7 +1045,7 @@
                 });
             }
             // start the tour
-            if (!storage.getValue('tour_completed_dashboard')) {
+            if (self.$route.meta.monitoringView === 'dashboard' && !storage.getValue('tour_completed_dashboard')) {
                 // translate the tour and start afterwards
                 self.steps.forEach(step => step.content = translation.translate(step.content));
                 self.$tours['dashboard-tour'].start();

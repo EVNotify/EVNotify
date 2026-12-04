@@ -35,18 +35,25 @@
                 this.translated = translation.translatePage();
             }
         },
+        watch: {
+            '$route.path': {
+                immediate: true,
+                handler(page) {
+                    var section = page.substr(1).replace(/\/$/, '');
+                    if (section === 'station') section = 'stations';
+                    else if (section === 'log') section = 'logs';
+                    else if (section === 'debugsettings') section = 'settings';
+                    else if (section === 'debugdata') section = 'dashboard';
+                    this.currentSelection = 'bottom-bar-item-' + section;
+                }
+            }
+        },
         created() {
-            var self = this;
-
-            eventBus.$off('settings_languageChanged');
-            eventBus.$on('settings_languageChanged', function() {
-                self.translatePage();
-            });
-            self.currentSelection = 'bottom-bar-item-' + self.$route.path.substr(1);
-            if (self.currentSelection === 'bottom-bar-item-station') self.currentSelection = 'bottom-bar-item-stations';
-            else if (self.currentSelection === 'bottom-bar-item-log') self.currentSelection = 'bottom-bar-item-logs';
-            else if (self.currentSelection === 'bottom-bar-item-debugsettings') self.currentSelection = 'bottom-bar-item-settings';
-            self.translatePage();
+            eventBus.$on('settings_languageChanged', this.translatePage);
+            this.translatePage();
+        },
+        beforeDestroy() {
+            eventBus.$off('settings_languageChanged', this.translatePage);
         }
     }
 </script>

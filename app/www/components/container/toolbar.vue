@@ -1,7 +1,7 @@
 <template>
     <md-toolbar class="md-primary">
         <span class="md-title">EVNotify</span>
-        <div class="md-toolbar-section-end" v-if="dashboardPage">
+        <div class="md-toolbar-section-end" v-if="dashboardPage || debugDataPage">
             <md-button class="md-icon-button" v-if="inStandbyMode" @click="disableStandbyMode()">
                 <img src="icons/white/power_off.svg" />
             </md-button>
@@ -14,7 +14,7 @@
             <md-button class="md-icon-button" :disabled="true">
                 <img :src="syncIcon" />
             </md-button>
-            <md-button class="md-icon-button" @click="openDebugData()">
+            <md-button v-if="dashboardPage" class="md-icon-button" @click="openDebugData()">
                 <img :src="debugIcon" />
             </md-button>
         </div>
@@ -44,11 +44,6 @@ import storage from './../modules/storage.vue';
 export default {
     data() {
         return {
-            dashboardPage: false,
-            settingsPage: false,
-            debugSettingsPage: false,
-            stationPage: false,
-            logPage: false,
             forceSyncModes: false,
             inStandbyMode: false,
             debugIcon: 'icons/white/bug_report.svg',
@@ -57,7 +52,20 @@ export default {
             syncModeIcon: 'icons/white/cloud_off.svg'
         };
     },
+    computed: {
+        dashboardPage() { return this.$route.meta.monitoringView === 'dashboard'; },
+        debugDataPage() { return this.$route.meta.monitoringView === 'debugdata'; },
+        settingsPage() { return this.$route.path === '/settings'; },
+        debugSettingsPage() { return this.$route.path === '/debugsettings'; },
+        stationPage() { return this.$route.path === '/station'; },
+        logPage() { return this.$route.path === '/log'; }
+    },
     methods: {
+        onBluetoothChanged(state) { this.bluetoothIcon = 'icons/white/bluetooth_' + state + '.svg'; },
+        onSyncChanged(state) { this.syncIcon = 'icons/white/sync_' + state + '.svg'; },
+        onSyncModeChanged(state) { this.syncModeIcon = 'icons/white/cloud_' + state + '.svg'; },
+        onStandby() { this.inStandbyMode = true; },
+        onWakeup() { this.inStandbyMode = false; },
         openDebugData() {
             this.$router.push('/debugdata');
         },
@@ -87,26 +95,19 @@ export default {
         }
     },
     created() {
-        var self = this,
-            currentPage = this.$route.path;
-
-        // determine current page
-        self.dashboardPage = (currentPage === '/dashboard');
-        self.settingsPage = (currentPage === '/settings');
-        self.debugSettingsPage = (currentPage === '/debugsettings');
-        self.stationPage = (currentPage === '/station');
-        self.logPage = (currentPage === '/log');
-        // check if force sync modes enabled
-        self.forceSyncModes = storage.getValue('debugSettings', {}).forceSyncModes;
-        // listener to dynamically change icons
-        eventBus.$off('bluetoothChanged');
-        eventBus.$off('syncChanged');
-        eventBus.$off('syncModeChanged');
-        eventBus.$off('standby');
-        eventBus.$on('bluetoothChanged', state => self.bluetoothIcon = 'icons/white/bluetooth_' + state + '.svg');
-        eventBus.$on('syncChanged', state => self.syncIcon = 'icons/white/sync_' + state + '.svg');
-        eventBus.$on('syncModeChanged', state => self.syncModeIcon = 'icons/white/cloud_' + state + '.svg');
-        eventBus.$on('standby', () => self.inStandbyMode = true);
+        this.forceSyncModes = storage.getValue('debugSettings', {}).forceSyncModes;
+        eventBus.$on('bluetoothChanged', this.onBluetoothChanged);
+        eventBus.$on('syncChanged', this.onSyncChanged);
+        eventBus.$on('syncModeChanged', this.onSyncModeChanged);
+        eventBus.$on('standby', this.onStandby);
+        eventBus.$on('wakeup', this.onWakeup);
+    },
+    beforeDestroy() {
+        eventBus.$off('bluetoothChanged', this.onBluetoothChanged);
+        eventBus.$off('syncChanged', this.onSyncChanged);
+        eventBus.$off('syncModeChanged', this.onSyncModeChanged);
+        eventBus.$off('standby', this.onStandby);
+        eventBus.$off('wakeup', this.onWakeup);
     }
 }
 </script>

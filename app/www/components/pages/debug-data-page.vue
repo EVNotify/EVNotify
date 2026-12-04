@@ -100,11 +100,10 @@
         created() {
             this.translated = translation.translatePage();
             this.loadHistory();
-            eventBus.$off('obd2DebugDataLive');
-            eventBus.$on('obd2DebugDataLive', () => this.loadHistory());
+            eventBus.$on('obd2DebugDataLive', this.loadHistory);
         },
         beforeDestroy() {
-            eventBus.$off('obd2DebugDataLive');
+            eventBus.$off('obd2DebugDataLive', this.loadHistory);
         },
         components: {
             toolbar,

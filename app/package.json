@@ -110,6 +110,7 @@
     "build:android:release": "node scripts/cordova-android.js build android --release"
   },
   "devDependencies": {
-    "cordova-android": "^15.0.0"
+    "cordova-android": "^15.0.0",
+    "jsdom": "26.1.0"
   }
 }

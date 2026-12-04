@@ -15,6 +15,7 @@ import SettingsPage from './../components/pages/settings-page.vue';
 import DebugSettingsPage from './../components/pages/debug-settings-page.vue';
 import DebugDataPage from './../components/pages/debug-data-page.vue';
 import MomentJS from 'moment';
+import createRoutes from './routes.js';
 
 var runtimeRESTURL = (typeof RESTURL === 'string' && RESTURL.length) ? RESTURL : '';
 var runtimeRollbarToken = (typeof ROLLBAR_TOKEN === 'string') ? ROLLBAR_TOKEN : undefined;
@@ -46,47 +47,10 @@ Vue.http.options.credentials = true;
 
 // the router
 var router = new VueRouter({
-    routes: [{
-            path: '/',
-            component: LoginPage
-        },
-        {
-            path: '/register',
-            component: RegistrationPage
-        },
-        {
-            path: '/dashboard',
-            component: DashboardPage
-        },
-        {
-            path: '/logs',
-            component: LogsPage
-        },
-        {
-            path: '/log',
-            component: LogPage
-        },
-        {
-            path: '/stations',
-            component: StationsPage
-        },
-        {
-            path: '/station',
-            component: StationPage
-        },
-        {
-            path: '/settings',
-            component: SettingsPage
-        },
-        {
-            path: '/debugsettings',
-            component: DebugSettingsPage
-        },
-        {
-            path: '/debugdata',
-            component: DebugDataPage
-        }
-    ]
+    routes: createRoutes({
+        LoginPage, RegistrationPage, DashboardPage, LogsPage, LogPage,
+        StationsPage, StationPage, SettingsPage, DebugSettingsPage, DebugDataPage
+    })
 });
 
 // the vue instance
