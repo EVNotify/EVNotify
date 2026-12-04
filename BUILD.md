@@ -66,3 +66,20 @@ For web/browser:
 
   - app/google-services.json
   - placeholder Google Maps API key in app/config.xml / app/package.json
+
+Android Bluetooth background monitoring:
+
+- On Android, enable **Continue Bluetooth monitoring in background** in normal Settings to allow Bluetooth polling and uploads to continue with a foreground-service notification. The local switch applies immediately, defaults to off for new installations, and preserves the former hidden-setting choice on upgrade. The separate hidden persistent-notification setting is not required. Download-only mode does not start this service; remote devices use push notifications.
+- Start monitoring while EVNotify is visible and grant Bluetooth permission. Standby, stopping monitoring, and forced download mode stop the service; transient disconnects keep it running for reconnection.
+- `cordova-plugin-background-mode` is pinned to `0.7.3`. The Android prepare hooks apply the connected-device service compatibility patch to installed and generated files. Do not edit those generated files manually.
+- If prepare reports an incomplete background-mode installation, run `node scripts/cordova-android.js plugin add cordova-plugin-background-mode@0.7.3 --nosave`, then prepare again. A successful build must contain every plugin declared in `package.json`.
+- Run `npm test` from `app` for polling recovery, voltage decoding, background lifecycle, live debug routing, and Cordova-hook regression tests. Real-device verification of screen lock and Bluetooth reconnection is still required before release.
+- The Bluetooth cleanup tests compile and execute the patched native subscription methods with lightweight platform stubs. Both `javac` and `java` must be available on `PATH` when running the test suite.
+
+The Android background hook also reapplies WebView visibility after pause/stop
+and screen changes while Bluetooth monitoring is enabled. Its controller cancels
+pending work on resume, disable, and destruction; it does not emit synthetic
+Cordova resume events. `KeepRunning` is explicitly enabled in `config.xml`.
+See [the diagnostic instructions](app/scripts/diagnostics/README.md) for timer
+and Bluetooth bridge measurements, and [the validation record](BACKGROUND_POLLING_VALIDATION.md)
+for the measured results and remaining real-car checks.
