@@ -1,4 +1,5 @@
 export default {
+    BACKGROUND_MODE_ERROR: 'No se pudo iniciar la supervisión Bluetooth en segundo plano. Revisa el permiso de Bluetooth y vuelve a abrir EVNotify.',
     UPDATE_AVAILABLE_TITLE: 'Nueva actualización',
     UPDATE_AVAILABLE_TEXT: 'Una nueva actualización ya está disponible. Actualice la aplicación para aprovechar las últimas funciones y correcciones.',
     TOUR_LOGIN_1: 'Bienvenido a EVNotify. ¡EVNotify le permite controlar de forma remota los datos de su vehículo eléctrico!',

@@ -10,11 +10,14 @@
     <content src="index.html" />
     <hook src="scripts/patch-bluetooth-serial.js" type="after_prepare" />
     <hook src="scripts/patch-android-splash-theme.js" type="after_prepare" />
+    <hook src="scripts/patch-android-background-mode.js" type="before_prepare" />
+    <hook src="scripts/patch-android-background-mode.js" type="after_prepare" />
     <access origin="*" />
     <preference name="android-minSdkVersion" value="24" />
     <preference name="android-compileSdkVersion" value="36" />
     <preference name="android-targetSdkVersion" value="36" />
     <preference name="AndroidXEnabled" value="true" />
+    <preference name="KeepRunning" value="true" />
     <allow-intent href="http://*/*" />
     <allow-intent href="https://*/*" />
     <allow-intent href="tel:*" />
@@ -28,6 +31,8 @@
         <config-file parent="/manifest" target="AndroidManifest.xml">
             <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
             <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+            <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+            <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
         </config-file>
         <icon density="hdpi" src="res/icon/android/icon-72-hdpi.png" />
         <icon density="mdpi" src="res/icon/android/icon-48-mdpi.png" />
@@ -82,7 +87,7 @@
     <plugin name="cordova-plugin-insomnia" spec="git+https://github.com/EddyVerbruggen/Insomnia-PhoneGap-Plugin.git" />
     <plugin name="cordova-plugin-firebasex" spec="^20.0.2" />
     <plugin name="cordova-plugin-local-notification" spec="^1.2.3" />
-    <plugin name="cordova-plugin-background-mode" spec="^0.7.3" />
+    <plugin name="cordova-plugin-background-mode" spec="0.7.3" />
     <plugin name="cordova-plugin-dialogs" spec="^2.0.2" />
     <engine name="browser" spec="^7.0.0" />
     <engine name="android" spec="^15.0.0" />

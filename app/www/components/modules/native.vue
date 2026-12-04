@@ -1,4 +1,7 @@
 <script>
+import createBackgroundMonitor from './../../js/background-monitor.js';
+import eventBus from './event.vue';
+
 function noop() {}
 
 function getCordova() {
@@ -49,6 +52,31 @@ function getAndroidPermissionsPlugin() {
 function logPluginError(err) {
     if (typeof console !== 'undefined' && console && typeof console.error === 'function') console.error(err);
 }
+
+var backgroundMonitor = createBackgroundMonitor({
+    getPlugin: getBackgroundModePlugin,
+    isSupported: function() {
+        var cordova = getCordova();
+        return !!cordova && (cordova.platformId === 'android' ||
+            (window.device && window.device.platform.toLowerCase() === 'android'));
+    },
+    isVisible: function() { return document.visibilityState !== 'hidden'; },
+    checkPermission: function(success, error) {
+        // Android 12+ requires BLUETOOTH_CONNECT for the connectedDevice service.
+        // Check only: the dashboard owns the permission request.
+        if (window.device && parseInt(window.device.version, 10) < 12) return success(true);
+        var permissions = getAndroidPermissionsPlugin();
+        if (!permissions || typeof permissions.checkPermission !== 'function') {
+            return error(new Error('Android permissions plugin is unavailable'));
+        }
+        permissions.checkPermission('android.permission.BLUETOOTH_CONNECT',
+            status => success(!!(status && status.hasPermission)), error);
+    },
+    onFailure: function(error) {
+        logPluginError(error);
+        eventBus.$emit('backgroundModeError', error);
+    }
+});
 
 export default {
     isCordova: function () {
@@ -128,16 +156,16 @@ export default {
         if (plugin && typeof plugin.disableWebViewOptimizations === 'function') plugin.disableWebViewOptimizations();
     },
     enableBackgroundMode: function (defaults) {
-        var plugin = getBackgroundModePlugin();
-
-        if (!plugin) return;
-        if (typeof plugin.enable === 'function') plugin.enable();
-        if (defaults && typeof plugin.setDefaults === 'function') plugin.setDefaults(defaults);
+        backgroundMonitor.setEnabled(true, defaults);
     },
     disableBackgroundMode: function () {
-        var plugin = getBackgroundModePlugin();
-
-        if (plugin && typeof plugin.disable === 'function') plugin.disable();
+        backgroundMonitor.setEnabled(false);
+    },
+    setBluetoothMonitoringActive: function (active) {
+        backgroundMonitor.setMonitoring(active);
+    },
+    refreshBackgroundMode: function () {
+        backgroundMonitor.refresh();
     },
     configureBackgroundMode: function (defaults) {
         var plugin = getBackgroundModePlugin();

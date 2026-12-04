@@ -1,4 +1,5 @@
 export default {
+    BACKGROUND_MODE_ERROR: 'Die Bluetooth-Überwachung im Hintergrund konnte nicht gestartet werden. Prüfe die Bluetooth-Berechtigung und öffne EVNotify erneut.',
     UPDATE_AVAILABLE_TITLE: 'Neues Update',
     UPDATE_AVAILABLE_TEXT: 'Ein neues Update ist inzwischen verfügbar. Bitte aktualisiere bei Gelegenheit die App, um in den Genuss neuster Funktionen und Fehlerbehebungen zu kommen.',
     TOUR_LOGIN_1: 'Willkommen zu EVNotify. EVNotify ermöglicht es Dir, Daten Deines Elektroautos aus der Ferne zu überwachen!',

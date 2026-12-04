@@ -324,6 +324,7 @@
                 batteryIcon: 'icons/battery_unknown.svg',
                 debugSettings: {},
                 showedBluetoothPermissionError: false,
+                watchSession: 0,
                 syncMode: '',
                 steps: [{
                     target: '.v-step-1',
@@ -619,8 +620,11 @@
             },
             startWatch() {
                 var self = this;
+                var session = ++self.watchSession;
+                if (self.debugSettings.forceSyncModes) self.syncMode = storage.getValue('lstSyncMode', 'download');
                 var startBluetoothWatch = () => {
                     self.showedBluetoothPermissionError = false;
+                    native.setBluetoothMonitoringActive(self.syncMode !== 'download');
                     self.bluetoothInterval = setInterval(() => {
                         var proceed = () => {
                             // wait, until currenct connect process finished
@@ -752,6 +756,7 @@
                     if (self.debugSettings.forceSyncModes) {
                         eventBus.$on('forcedSyncMode', function(type) {
                             self.syncMode = type;
+                            native.setBluetoothMonitoringActive(false);
                             self.$emit('syncModeChanged', type);
                             // reset all keys
                             for (var key in self.obd2Data) {
@@ -760,10 +765,18 @@
                                 }
                             }
                             if (self.syncMode === 'download') {
+                                var car = self.$refs[self.car];
+                                if (car && typeof car.stopPolling === 'function') car.stopPolling();
                                 // disconnect from obd2 device
                                 bluetoothSerial.disconnect(() => {
                                     self.communicationEstablished = self.initialized = false;
                                 }, () => self.communicationEstablished = self.initialized = false);
+                            } else {
+                                native.requestBluetoothPermissions(() => {
+                                    if (session === self.watchSession) native.setBluetoothMonitoringActive(self.syncMode !== 'download');
+                                }, () => {
+                                    if (session === self.watchSession) self.$refs.snackbar.setMessage('BLUETOOTH_PERMISSION_REQUIRED', true, 'error');
+                                });
                             }
                             self.syncIntervalHandler(); // force new sync
                         });
@@ -772,6 +785,8 @@
                     } else self.syncIntervalHandler(); // start sync on beginning
                 };
                 var handleBluetoothPermissionDenied = () => {
+                    if (session !== self.watchSession) return;
+                    native.setBluetoothMonitoringActive(false);
                     self.initialized = false;
                     eventBus.$emit('bluetoothChanged', 'disabled');
                     self.syncInterval = setInterval(() => {
@@ -791,6 +806,7 @@
                 }
 
                 var startAfterBluetoothPermission = () => {
+                    if (session !== self.watchSession) return;
                     // if device set and car supported, start watch
                     if (self.device && self.supportedCars.indexOf(self.car) !== -1) {
                         startBluetoothWatch();
@@ -828,12 +844,12 @@
                     }
                 };
 
-                bluetoothSerial.isEnabled(() => {
+                if (self.device && self.supportedCars.indexOf(self.car) !== -1 && self.syncMode !== 'download') {
+                    native.requestBluetoothPermissions(startAfterBluetoothPermission, handleBluetoothPermissionDenied);
+                } else {
+                    native.setBluetoothMonitoringActive(false);
                     startAfterBluetoothPermission();
-                }, err => {
-                    if (err === 'Bluetooth permission is required.') handleBluetoothPermissionDenied();
-                    else startAfterBluetoothPermission();
-                });
+                }
                 
                 // plugin handling based on local device settings
                 native.setKeepAwake(storage.getValue('keepawake'));
@@ -846,6 +862,8 @@
                 if (this.communicationEstablished) this.$refs.snackbar.setMessage('ESTABLISHED', false, 'success');
             },
             clear() {
+                this.watchSession++;
+                native.setBluetoothMonitoringActive(false);
                 clearInterval(this.bluetoothInterval);
                 clearInterval(this.syncInterval);
                 clearInterval(this.chargingWatcher);
@@ -908,6 +926,10 @@
             self.consumption = parseFloat(storage.getValue('settings', {}).consumption) || 0;
             self.socThreshold = parseInt(storage.getValue('settings', {}).soc) || 0;
             self.debugSettings = storage.getValue('debugSettings', {});
+            eventBus.$off('backgroundModeError');
+            eventBus.$on('backgroundModeError', () => {
+                if (self.$refs.snackbar) self.$refs.snackbar.setMessage('BACKGROUND_MODE_ERROR', true, 'error');
+            });
             self.decorateDebugParser();
 
             // apply backbuttonPressed listener to handle exit or back

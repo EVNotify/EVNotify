@@ -82,7 +82,7 @@
     "cordova-browser": "^7.0.0",
     "cordova-plugin-android-permissions": "^1.1.5",
     "cordova-plugin-autostart": "git+https://github.com/ToniKorin/cordova-plugin-autostart.git",
-    "cordova-plugin-background-mode": "^0.7.3",
+    "cordova-plugin-background-mode": "0.7.3",
     "cordova-plugin-bluetooth-serial": "^0.4.7",
     "cordova-plugin-device": "^3.0.0",
     "cordova-plugin-dialogs": "^2.0.2",

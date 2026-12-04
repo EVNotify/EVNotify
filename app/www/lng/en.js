@@ -1,4 +1,5 @@
 export default {
+    BACKGROUND_MODE_ERROR: 'Background Bluetooth monitoring could not start. Check Bluetooth permission and reopen EVNotify.',
     UPDATE_AVAILABLE_TITLE: 'New update',
     UPDATE_AVAILABLE_TEXT: 'A new update is now available. Please update the app to take advantage of the latest features and fixes.',
     TOUR_LOGIN_1: 'Welcome to EVNotify. EVNotify allows you to remotely monitor data of your electric vehicle!',

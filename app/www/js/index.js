@@ -138,9 +138,7 @@ document.addEventListener('deviceready', function() {
     // if ios, prevent some features
     if (!native.isApplePlatform(vm.appPlatform)) {
         // background mode handling
-        native.onBackgroundActivate(function() {
-            native.disableBackgroundWebViewOptimizations();
-        });
+        // The native plugin maintains polling after actual pause/screen transitions.
         eventBus.$on('backgroundModeChanged', () => {
             if (storage.getValue('debugSettings', {}).backgroundMode) {
                 native.enableBackgroundMode({
@@ -150,6 +148,7 @@ document.addEventListener('deviceready', function() {
             } else native.disableBackgroundMode();
         });
         eventBus.$emit('backgroundModeChanged');
+        document.addEventListener('resume', () => native.refreshBackgroundMode());
         // check for new update
         if (typeof LATEST_VERSION === 'string') {
             Vue.http.get('https://api.github.com/repos/EVNotify/EVNotify/releases/latest', {
