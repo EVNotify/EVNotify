@@ -264,6 +264,15 @@
                     <span class="md-list-item-text v-step-5">{{ translated.BLUETOOTH_AUTO_ENABLE }}</span>
                     <md-switch v-model="autobluetooth"></md-switch>
                 </md-list-item>
+
+                <md-list-item v-if="isAndroid" class="background-monitoring-setting">
+                    <img src="icons/bluetooth_connected.svg" class="settingicon"/>
+                    <div class="md-list-item-text">
+                        <span>{{ translated.BLUETOOTH_BACKGROUND_MONITORING }}</span>
+                        <span class="background-monitoring-description">{{ translated.BLUETOOTH_BACKGROUND_MONITORING_DESCRIPTION }}</span>
+                    </div>
+                    <md-switch v-model="backgroundMode" :aria-label="translated.BLUETOOTH_BACKGROUND_MONITORING"></md-switch>
+                </md-list-item>
                 <md-list-item>
                     <img src="icons/settings_brightness.svg" class="settingicon"/>
                     <span class="md-list-item-text v-step-6">{{ translated.KEEPAWAKE }}</span>
@@ -353,6 +362,7 @@
                 keepawake: false,
                 autoboot: false,
                 autobluetooth: true,
+                backgroundMode: false,
                 akey: '',
                 token: '',
                 qr: false,
@@ -411,12 +421,18 @@
                 }
             };
         },
+        computed: {
+            isAndroid() {
+                return this.$root.appPlatform === 'android';
+            }
+        },
         watch: {
             'settings.lng': 'setLng',
             'locationsync': 'setLocationSync',
             'keepawake': 'setKeepAwake',
             'autoboot': 'setAutoBoot',
             'autobluetooth': 'setAutoBluetooth',
+            'backgroundMode': 'setBackgroundMode',
             'settings.push': 'setPush'
         },
         methods: {
@@ -515,6 +531,16 @@
             },
             setAutoBluetooth() {
                 storage.setValue('autobluetooth', this.autobluetooth);
+            },
+            setBackgroundMode() {
+                if (!this.isAndroid) return;
+                var debugSettings = storage.getValue('debugSettings', {});
+                // Loading a saved choice must not write or restart monitoring.
+                if (!!debugSettings.backgroundMode === this.backgroundMode) return;
+                storage.setValue('debugSettings', Object.assign({}, debugSettings, {
+                    backgroundMode: this.backgroundMode
+                }));
+                eventBus.$emit('backgroundModeChanged');
             },
             saveSettings() {
                 var self = this;
@@ -684,6 +710,7 @@
             self.keepawake = storage.getValue('keepawake');
             self.locationsync = storage.getValue('locationsync');
             self.autobluetooth = storage.getValue('autobluetooth', true);
+            self.backgroundMode = !!storage.getValue('debugSettings', {}).backgroundMode;
             // wait for cordova device to be ready - apply listener, if not ready yet
             eventBus.$off('deviceReady');
             if (self.$root.deviceReady) self.listDevices();
@@ -716,6 +743,23 @@
 </script>
 
 <style scoped>
+    .background-monitoring-setting .md-list-item-text {
+        min-width: 0;
+        margin-right: 16px;
+    }
+
+    .background-monitoring-setting .md-list-item-text,
+    .background-monitoring-setting .md-list-item-text span {
+        white-space: normal;
+        overflow: visible;
+        text-overflow: clip;
+    }
+
+    .background-monitoring-description {
+        font-size: 12px;
+        line-height: 1.4;
+    }
+
     .version {
         text-align: right;
         font-style: italic;

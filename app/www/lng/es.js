@@ -101,6 +101,8 @@ export default {
     OBD2_DEVICE: 'OBDII-Device',
     OBD2_DEVICE_PAIR: '¿ No aparece en la lista? Empareje un nuevo dispositivo aquí',
     BLUETOOTH_AUTO_ENABLE: 'Activar automáticamente bluetooth',
+    BLUETOOTH_BACKGROUND_MONITORING: 'Continuar la supervisión Bluetooth en segundo plano',
+    BLUETOOTH_BACKGROUND_MONITORING_DESCRIPTION: 'Permite continuar la supervisión Bluetooth con la pantalla bloqueada o mientras se usa otra aplicación. Muestra una notificación durante la supervisión. Inicia la supervisión con EVNotify abierta.',
     AUTOBOOT: 'Iniciar al iniciar el sistema',
     KEEPAWAKE: 'Mantener la pantalla activa',
     NOTIFICATION_TYPES: 'Tipos de notificación',
