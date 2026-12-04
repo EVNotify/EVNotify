@@ -3,16 +3,14 @@
 const fs = require('fs');
 const path = require('path');
 
-const projectRoot = __dirname ? path.resolve(__dirname, '..') : process.cwd();
-const targets = [
-  path.join(projectRoot, 'plugins/cordova-plugin-bluetooth-serial/src/android/com/megster/cordova/BluetoothSerialService.java'),
-  path.join(projectRoot, 'platforms/android/app/src/main/java/com/megster/cordova/BluetoothSerialService.java')
-];
-
-const serialTargets = [
-  path.join(projectRoot, 'plugins/cordova-plugin-bluetooth-serial/src/android/com/megster/cordova/BluetoothSerial.java'),
-  path.join(projectRoot, 'platforms/android/app/src/main/java/com/megster/cordova/BluetoothSerial.java')
-];
+// Refuse unknown sources instead of silently shipping an unpatched plugin.
+function replaceRequired(source, original, replacement) {
+  if (source.includes(replacement)) return source;
+  if (!source.includes(original)) {
+    throw new Error('patch-bluetooth-serial: expected block not found: ' + original.trim().slice(0, 100));
+  }
+  return source.replace(original, replacement);
+}
 
 const original = [
   '            // Always cancel discovery because it will slow down a connection',
@@ -38,26 +36,6 @@ const previousReplacement = [
   '                return;',
   '            }'
 ].join('\n');
-
-targets.forEach((target) => {
-  if (!fs.existsSync(target)) return;
-
-  let source = fs.readFileSync(target, 'utf8');
-
-  if (source.includes(replacement)) return;
-  if (source.includes(previousReplacement)) {
-    fs.writeFileSync(target, source.replace(previousReplacement, replacement));
-    console.log(`patch-bluetooth-serial: patched ${path.relative(projectRoot, target)}`);
-    return;
-  }
-  if (!source.includes(original)) {
-    console.warn(`patch-bluetooth-serial: expected block not found in ${target}`);
-    return;
-  }
-
-  fs.writeFileSync(target, source.replace(original, replacement));
-  console.log(`patch-bluetooth-serial: patched ${path.relative(projectRoot, target)}`);
-});
 
 const serialPatches = [{
   original: [
@@ -166,21 +144,179 @@ const serialPatches = [{
   ].join('\n')
 }];
 
-serialTargets.forEach((target) => {
-  if (!fs.existsSync(target)) return;
+const subscriptionActions = `        } else if (action.equals(SUBSCRIBE)) {
 
-  let source = fs.readFileSync(target, 'utf8');
-  let patched = false;
+            delimiter = args.getString(0);
+            dataAvailableCallback = callbackContext;
 
-  serialPatches.forEach(({ original, replacement }) => {
-    if (source.includes(replacement)) return;
-    if (!source.includes(original)) return;
-    source = source.replace(original, replacement);
-    patched = true;
-  });
+            PluginResult result = new PluginResult(PluginResult.Status.NO_RESULT);
+            result.setKeepCallback(true);
+            callbackContext.sendPluginResult(result);
 
-  if (!patched) return;
+        } else if (action.equals(UNSUBSCRIBE)) {
 
-  fs.writeFileSync(target, source);
-  console.log(`patch-bluetooth-serial: patched ${path.relative(projectRoot, target)}`);
-});
+            delimiter = null;
+
+            // send no result, so Cordova won't hold onto the data available callback anymore
+            PluginResult result = new PluginResult(PluginResult.Status.NO_RESULT);
+            dataAvailableCallback.sendPluginResult(result);
+            dataAvailableCallback = null;
+
+            callbackContext.success();
+
+        } else if (action.equals(SUBSCRIBE_RAW)) {
+
+            rawDataAvailableCallback = callbackContext;
+
+            PluginResult result = new PluginResult(PluginResult.Status.NO_RESULT);
+            result.setKeepCallback(true);
+            callbackContext.sendPluginResult(result);
+
+        } else if (action.equals(UNSUBSCRIBE_RAW)) {
+
+            rawDataAvailableCallback = null;
+
+            callbackContext.success();
+
+`;
+
+const lockedSubscriptions = `        } else if (action.equals(SUBSCRIBE)) {
+
+            synchronized (subscriptionLock) {
+                delimiter = args.getString(0);
+                dataAvailableCallback = callbackContext;
+                PluginResult result = new PluginResult(PluginResult.Status.NO_RESULT);
+                result.setKeepCallback(true);
+                callbackContext.sendPluginResult(result);
+            }
+
+        } else if (action.equals(SUBSCRIBE_RAW)) {
+
+            synchronized (subscriptionLock) {
+                rawDataAvailableCallback = callbackContext;
+                PluginResult result = new PluginResult(PluginResult.Status.NO_RESULT);
+                result.setKeepCallback(true);
+                callbackContext.sendPluginResult(result);
+            }
+
+`;
+
+const rawDelivery = `    private void sendRawDataToSubscriber(byte[] data) {
+        if (data != null && data.length > 0) {
+            PluginResult result = new PluginResult(PluginResult.Status.OK, data);
+            result.setKeepCallback(true);
+            rawDataAvailableCallback.sendPluginResult(result);
+        }
+    }`;
+
+const formattedDelivery = `    private void sendDataToSubscriber() {
+        String data = readUntil(delimiter);
+        if (data != null && data.length() > 0) {
+            PluginResult result = new PluginResult(PluginResult.Status.OK, data);
+            result.setKeepCallback(true);
+            dataAvailableCallback.sendPluginResult(result);
+
+            sendDataToSubscriber();
+        }
+    }`;
+
+function patchBluetoothSerialService(source) {
+  if (source.includes(replacement)) return source;
+  if (source.includes(previousReplacement)) return source.replace(previousReplacement, replacement);
+  return replaceRequired(source, original, replacement);
+}
+
+function patchBluetoothSerial(source) {
+  for (const patch of serialPatches) source = replaceRequired(source, patch.original, patch.replacement);
+  source = replaceRequired(source,
+    '    private CallbackContext dataAvailableCallback;',
+    '    private final Object subscriptionLock = new Object();\n    private CallbackContext dataAvailableCallback;');
+  source = replaceRequired(source, '        LOG.d(TAG, "action = " + action);', `        LOG.d(TAG, "action = " + action);
+
+        // Cleanup touches callbacks only, even without an adapter or permission.
+        if (action.equals(UNSUBSCRIBE) || action.equals(UNSUBSCRIBE_RAW)) {
+            unsubscribe(action.equals(UNSUBSCRIBE_RAW), callbackContext);
+            return true;
+        }`);
+  source = replaceRequired(source, subscriptionActions, lockedSubscriptions);
+  source = replaceRequired(source, '    private void notifyConnectionLost(String error) {', `    private void unsubscribe(boolean raw, CallbackContext callbackContext) {
+        synchronized (subscriptionLock) {
+            CallbackContext subscription = raw ? rawDataAvailableCallback : dataAvailableCallback;
+            if (raw) {
+                rawDataAvailableCallback = null;
+            } else {
+                dataAvailableCallback = null;
+                delimiter = null;
+            }
+            if (subscription != null) {
+                PluginResult result = new PluginResult(PluginResult.Status.NO_RESULT);
+                result.setKeepCallback(false);
+                subscription.sendPluginResult(result);
+            }
+        }
+        callbackContext.success();
+    }
+
+    private void notifyConnectionLost(String error) {`);
+  source = replaceRequired(source, `                    if (dataAvailableCallback != null) {
+                        sendDataToSubscriber();
+                    }`, `                    // The delivery method checks callback state under subscriptionLock.
+                    sendDataToSubscriber();`);
+  source = replaceRequired(source, `                    if (rawDataAvailableCallback != null) {
+                        byte[] bytes = (byte[]) msg.obj;
+                        sendRawDataToSubscriber(bytes);
+                    }`, `                    // The delivery method checks callback state under subscriptionLock.
+                    byte[] bytes = (byte[]) msg.obj;
+                    sendRawDataToSubscriber(bytes);`);
+  source = replaceRequired(source, rawDelivery, `    private void sendRawDataToSubscriber(byte[] data) {
+        synchronized (subscriptionLock) {
+            if (rawDataAvailableCallback != null && data != null && data.length > 0) {
+                PluginResult result = new PluginResult(PluginResult.Status.OK, data);
+                result.setKeepCallback(true);
+                rawDataAvailableCallback.sendPluginResult(result);
+            }
+        }
+    }`);
+  source = replaceRequired(source, formattedDelivery, `    private void sendDataToSubscriber() {
+        synchronized (subscriptionLock) {
+            while (dataAvailableCallback != null && delimiter != null) {
+                String data = readUntil(delimiter);
+                if (data == null || data.length() == 0) return;
+                PluginResult result = new PluginResult(PluginResult.Status.OK, data);
+                result.setKeepCallback(true);
+                dataAvailableCallback.sendPluginResult(result);
+            }
+        }
+    }`);
+  return source;
+}
+
+function hook(context) {
+  if (!context.opts.platforms || !context.opts.platforms.includes('android')) return;
+  const root = context.opts.projectRoot;
+  const files = [];
+  for (const [file, transform] of [
+    ['BluetoothSerial.java', patchBluetoothSerial],
+    ['BluetoothSerialService.java', patchBluetoothSerialService]
+  ]) {
+    for (const directory of [
+      'plugins/cordova-plugin-bluetooth-serial/src/android/com/megster/cordova',
+      'platforms/android/app/src/main/java/com/megster/cordova'
+    ]) {
+      const target = path.join(root, directory, file);
+      if (!fs.existsSync(target)) {
+        throw new Error('patch-bluetooth-serial: missing Android plugin file ' + target + '. Restore the plugin and prepare again.');
+      }
+      const source = fs.readFileSync(target, 'utf8');
+      files.push({ target, source, patched: transform(source) });
+    }
+  }
+  // Validate every target before changing any installed/generated file.
+  for (const file of files) {
+    if (file.source !== file.patched) fs.writeFileSync(file.target, file.patched);
+  }
+}
+
+module.exports = hook;
+module.exports.patchBluetoothSerial = patchBluetoothSerial;
+module.exports.patchBluetoothSerialService = patchBluetoothSerialService;
