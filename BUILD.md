@@ -62,10 +62,11 @@ For web/browser:
   $HOME/Android/Sdk/build-tools/35.0.0/zipalign -c -P 16 -v 4 \
     app/platforms/android/app/build/outputs/apk/release/app-release-unsigned.apk
 
-  Before a real release, replace:
+  Before a real release, verify:
 
-  - app/google-services.json
-  - placeholder Google Maps API key in app/config.xml / app/package.json
+  - `app/google-services.json` belongs to the intended Firebase project and includes `com.evnotify.app`.
+  - `app/www/client.js` sets the intended `VERSION` and a Mapbox public access token (`MAPBOX_TOKEN`, starting with `pk.`) for log and charging-station maps. The runtime config is local and ignored by Git.
+  - `GOOGLE_API_KEY_FOR_ANDROID` in `app/config.xml` / `app/package.json` is only used for the navigation plugin's Google geocoding. The plugin supports an empty key for coordinate-only navigation; embedded maps use Mapbox instead.
 
 Dashboard OBD debugging:
 
