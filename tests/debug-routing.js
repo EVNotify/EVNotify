@@ -11,6 +11,40 @@ describe('Live OBD debug routing', function() {
         assert.deepStrictEqual(errors, [], 'Vue runtime error');
     });
 
+    it('opens the debug screen from the dashboard toolbar in debug builds', async function() {
+        f = await fixture('/dashboard');
+        const dashboard = f.find('DashboardPage');
+        assert.ok(f.window.document.querySelector('img[src="icons/white/bug_report.svg"]'));
+        dashboard.$children[0].openDebugData();
+        await f.nextTick();
+        assert.strictEqual(f.router.currentRoute.path, '/debugdata');
+        assert.ok(f.find('DebugDataPage'));
+        assert.strictEqual(f.find('DashboardPage'), dashboard);
+    });
+
+    for (const buildInfo of [{ debug: false }, null]) {
+        it('blocks dashboard debugging with ' + (buildInfo ? 'release' : 'missing') + ' metadata', async function() {
+            f = await fixture('/debugdata/?view=raw', buildInfo);
+            assert.strictEqual(f.router.currentRoute.path, '/dashboard');
+            assert.ok(!f.find('DebugDataPage'));
+            assert.strictEqual(f.window.document.querySelector('img[src="icons/white/bug_report.svg"]'), null);
+            const dashboard = f.find('DashboardPage');
+            f.startCar();
+            const intervals = f.timers.intervals();
+            dashboard.$children[0].openDebugData();
+            await f.nextTick();
+            assert.strictEqual(f.router.currentRoute.path, '/dashboard');
+            assert.strictEqual(f.find('DashboardPage'), dashboard);
+            assert.strictEqual(f.timers.intervals(), intervals);
+            assert.strictEqual(f.subscriptions(), 1);
+            await f.navigate('/debugsettings');
+            assert.strictEqual(f.router.currentRoute.path, '/debugsettings');
+            await f.navigate('/debugdata');
+            assert.strictEqual(f.router.currentRoute.path, '/dashboard');
+            assert.ok(!f.find('DebugDataPage'));
+        });
+    }
+
     it('retains the polling owner, live responses and uploads across dashboard/debug/dashboard', async function() {
         f = await fixture('/dashboard');
         const dashboard = f.find('DashboardPage');

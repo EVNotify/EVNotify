@@ -8,6 +8,7 @@
         EVNotify
     </author>
     <content src="index.html" />
+    <hook src="scripts/write-build-info.js" type="before_compile" />
     <hook src="scripts/patch-bluetooth-serial.js" type="after_prepare" />
     <hook src="scripts/patch-android-splash-theme.js" type="after_prepare" />
     <hook src="scripts/patch-android-background-mode.js" type="before_prepare" />

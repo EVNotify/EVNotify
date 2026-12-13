@@ -14,7 +14,7 @@
             <md-button class="md-icon-button" :disabled="true">
                 <img :src="syncIcon" />
             </md-button>
-            <md-button v-if="dashboardPage" class="md-icon-button" @click="openDebugData()">
+            <md-button v-if="dashboardPage && debugBuild" class="md-icon-button" @click="openDebugData()">
                 <img :src="debugIcon" />
             </md-button>
         </div>
@@ -40,12 +40,14 @@
 <script>
 import eventBus from './../modules/event.vue';
 import storage from './../modules/storage.vue';
+import isDebugBuild from './../../js/build-mode.js';
 
 export default {
     data() {
         return {
             forceSyncModes: false,
             inStandbyMode: false,
+            debugBuild: isDebugBuild(),
             debugIcon: 'icons/white/bug_report.svg',
             bluetoothIcon: 'icons/white/bluetooth_disabled.svg',
             syncIcon: 'icons/white/sync_disabled.svg',
@@ -67,6 +69,7 @@ export default {
         onStandby() { this.inStandbyMode = true; },
         onWakeup() { this.inStandbyMode = false; },
         openDebugData() {
+            if (!this.debugBuild) return;
             this.$router.push('/debugdata');
         },
         openInNew() {

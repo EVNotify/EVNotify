@@ -37,9 +37,10 @@ function clock() {
     };
 }
 
-module.exports = async function fixture(initialRoute) {
+module.exports = async function fixture(initialRoute, buildInfo = { debug: true }) {
     const dom = new JSDOM('<div id="mount"></div>', { url: 'https://evnotify.test/', runScripts: 'outside-only' });
     const window = dom.window;
+    window.EVNOTIFY_BUILD = buildInfo;
     for (const file of ['vue.min.js', 'vue-router.min.js']) {
         window.eval(fs.readFileSync(path.join(root, 'app/www/js/external', file), 'utf8'));
     }
@@ -82,8 +83,9 @@ module.exports = async function fixture(initialRoute) {
     let dictionary = load('app/www/lng/en.js');
     const translation = { translatePage: () => dictionary, translate: key => dictionary[key] || key };
     const obdDebug = load('app/www/js/obd-debug.js', { window });
+    const isDebugBuild = load('app/www/js/build-mode.js', { window });
     const globals = Object.assign({
-        window, navigator: window.navigator, Vue, eventBus, native, storage, translation, obdDebug,
+        window, navigator: window.navigator, Vue, eventBus, native, storage, translation, obdDebug, isDebugBuild,
         bluetoothSerial, DEBUG: false,
         helper: { parseSigned: (value, radix) => parseInt(value, radix) },
         http: { sendRequest(method, endpoint, payload, authenticated, callback) {
@@ -122,7 +124,7 @@ module.exports = async function fixture(initialRoute) {
     // Animation timing is unrelated to ownership; v-show and both router views stay real.
     App.components = { transition: { functional: true, render: (h, context) => context.children[0] } };
     const Empty = { render: h => h('span') };
-    const createRoutes = load('app/www/js/routes.js');
+    const createRoutes = load('app/www/js/routes.js', { isDebugBuild });
     const router = new window.VueRouter({ mode: 'abstract', routes: createRoutes({
         DashboardPage: Dashboard, DebugDataPage: Debug,
         LoginPage: Empty, RegistrationPage: Empty, LogsPage: Empty, LogPage: Empty,

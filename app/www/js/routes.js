@@ -1,3 +1,5 @@
+import isDebugBuild from './build-mode.js';
+
 // Keep the monitoring view mounted when switching between its two displays.
 export default function createRoutes(pages) {
     return [
@@ -10,6 +12,8 @@ export default function createRoutes(pages) {
         { path: '/station', component: pages.StationPage },
         { path: '/settings', component: pages.SettingsPage },
         { path: '/debugsettings', component: pages.DebugSettingsPage },
-        { path: '/debugdata', meta: { monitoringView: 'debugdata' }, components: { monitoring: pages.DashboardPage, default: pages.DebugDataPage } }
+        isDebugBuild()
+            ? { path: '/debugdata', meta: { monitoringView: 'debugdata' }, components: { monitoring: pages.DashboardPage, default: pages.DebugDataPage } }
+            : { path: '/debugdata', redirect: '/dashboard' }
     ];
 }

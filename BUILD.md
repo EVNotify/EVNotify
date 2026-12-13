@@ -67,6 +67,12 @@ For web/browser:
   - app/google-services.json
   - placeholder Google Maps API key in app/config.xml / app/package.json
 
+Dashboard OBD debugging:
+
+- `npm run build:android` (or Cordova `--debug`) enables the dashboard bug icon and live OBD debug screen. `npm run build:android:release` disables both; `/debugdata` redirects to the dashboard.
+- A `before_compile` hook regenerates `js/build-info.js` in the prepared Android assets on every build or compile. Browser builds and shared source assets default to disabled. The `DEBUG` variable in `client.js` does not override this restriction. Use the Cordova commands above so this hook runs when switching build types.
+- The separate hidden debug settings page remains available in release builds.
+
 Android Bluetooth background monitoring:
 
 - On Android, enable **Continue Bluetooth monitoring in background** in normal Settings to allow Bluetooth polling and uploads to continue with a foreground-service notification. The local switch applies immediately, defaults to off for new installations, and preserves the former hidden-setting choice on upgrade. The separate hidden persistent-notification setting is not required. Download-only mode does not start this service; remote devices use push notifications.
