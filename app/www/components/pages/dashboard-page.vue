@@ -870,21 +870,7 @@
                 this.$refs.snackbar.setMessage('STANDBY_MODE_ACTIVATED', false, 'warning');
             },
             updateNotification(soc) {
-                var debugSettings = storage.getValue('debugSettings', {});
-
-                if (debugSettings.persistentNotification) {
-                    native.updatePersistentNotification({
-                        id: 42,
-                        text: 'SOC: ' + soc + '%',
-                        priority: 1
-                    });
-                }
-                if (debugSettings.backgroundMode) {
-                    native.configureBackgroundMode({
-                        title: 'EVNotify',
-                        text: 'SOC: ' + soc + '%'
-                    });
-                }
+                eventBus.$emit('socChanged', soc);
             }
         },
         components: {
@@ -934,7 +920,7 @@
             eventBus.$on('backbuttonPressed', function (e) {
                 if (self.$route.path === '/dashboard' || self.$route.path === '/') {
                     e.preventDefault();
-                    native.clearPersistentNotifications();
+                    eventBus.$emit('socNotificationStop');
                     native.disableBackgroundMode();
                     // end bluetooth connection, force standby mode
                     self.clear();

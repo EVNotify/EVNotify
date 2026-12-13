@@ -3,6 +3,7 @@ import http from './../components/modules/http.vue';
 import eventBus from './../components/modules/event.vue';
 import storage from './../components/modules/storage.vue';
 import native from './../components/modules/native.vue';
+import createSocNotifications from './soc-notifications.js';
 import App from './../components/pages/App.vue';
 import LoginPage from './../components/pages/login-page.vue';
 import RegistrationPage from './../components/pages/registration-page.vue';
@@ -99,6 +100,15 @@ document.addEventListener('deviceready', function() {
         eventBus.$emit('backbuttonPressed', e);
     });
     vm.appPlatform = ((window.device && typeof device.platform === 'string') ? device.platform.toLowerCase() : 'browser'); 
+    const socNotifications = createSocNotifications({
+        native,
+        getSettings: () => storage.getValue('debugSettings', {}),
+        isAndroid: () => vm.appPlatform === 'android'
+    });
+    eventBus.$on('persistentNotificationChanged', () => socNotifications.refresh());
+    eventBus.$on('backgroundModeChanged', () => socNotifications.refresh());
+    eventBus.$on('socChanged', soc => socNotifications.update(soc));
+    eventBus.$on('socNotificationStop', () => socNotifications.stop());
     // if ios, prevent some features
     if (!native.isApplePlatform(vm.appPlatform)) {
         // background mode handling
@@ -123,25 +133,6 @@ document.addEventListener('deviceready', function() {
             }, err => console.log(err));
         }
     }
-    eventBus.$on('persistentNotificationChanged', () => {
-        if (storage.getValue('debugSettings', {}).persistentNotification) {
-            native.requestNotificationPermission(() => {
-                native.setPersistentNotificationDefaults({
-                    vibrate: 0,
-                    sound: null,
-                    wakeup: false
-                });
-                native.schedulePersistentNotification({
-                    id: 42,
-                    title: 'EVNotify',
-                    text: 'SOC: 0%',
-                    foreground: true,
-                    priority: 1,
-                    sticky: true
-                });
-            });
-        } else native.clearPersistentNotifications();
-    });
     eventBus.$emit('persistentNotificationChanged');
 });
 

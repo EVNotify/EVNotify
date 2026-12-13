@@ -75,6 +75,9 @@ Dashboard OBD debugging:
 
 Android Bluetooth background monitoring:
 
+- The SOC notification is silent by default (no sound or vibration), and SOC updates do not alert repeatedly. Background mode uses one service notification even if the hidden persistent-notification setting is also enabled; its saved legacy notification is canceled. With background mode off, the hidden option can still show a separate silent SOC status notification.
+- Swiping EVNotify away from recent apps stops background monitoring and removes its service notification. Pressing Home or locking the screen keeps monitoring active. Reopening preserves the background-mode preference and starts one notification when Bluetooth monitoring resumes.
+
 - On Android, enable **Continue Bluetooth monitoring in background** in normal Settings to allow Bluetooth polling and uploads to continue with a foreground-service notification. The local switch applies immediately, defaults to off for new installations, and preserves the former hidden-setting choice on upgrade. The separate hidden persistent-notification setting is not required. Download-only mode does not start this service; remote devices use push notifications.
 - Start monitoring while EVNotify is visible and grant Bluetooth permission. Standby, stopping monitoring, and forced download mode stop the service; transient disconnects keep it running for reconnection.
 - `cordova-plugin-background-mode` is pinned to `0.7.3`. The Android prepare hooks apply the connected-device service compatibility patch to installed and generated files. Do not edit those generated files manually.

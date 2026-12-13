@@ -103,6 +103,7 @@ public class NotificationIconHarness {
             hook(context);
             const first = fs.readFileSync(path.join(root, manifestFile), 'utf8');
             assert.ok(first.includes('android:foregroundServiceType="connectedDevice"'));
+            assert.ok(first.includes('android:stopWithTask="true"'));
             const helper = 'app/src/main/java/de/appplant/cordova/plugin/background/BackgroundWebViewController.java';
             const native = fs.readFileSync(path.join(root, 'platforms/android', helper), 'utf8');
             assert.ok(native.includes('scheduler.postDelayed(pending, 1000)'));

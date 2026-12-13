@@ -80,9 +80,31 @@ import android.os.Build;`);
             isBind = false;
             throw error;
         }`);
+    source = method(source, 'private void stopService()', `        Activity context = cordova.getActivity();
+        Intent intent = new Intent(context, ForegroundService.class);
+        boolean wasBound = isBind;
+        isBind = false;
+        service = null;
+        try {
+            if (wasBound) {
+                fireEvent(Event.DEACTIVATE, null);
+                context.unbindService(connection);
+            }
+        } finally {
+            context.stopService(intent);
+        }`);
+    source = method(source, 'private void updateNotification(JSONObject settings)', `        ForegroundService current = service;
+        if (!isDisabled && isBind && current != null) {
+            current.updateNotification(settings);
+        }`);
     const bound = '            BackgroundMode.this.service = binder.getService();';
     source = source.replace(bound + '\n            fireEvent(Event.ACTIVATE, null);', bound);
     source = replace(source, bound, bound + '\n            enablePollingWebView();\n            fireEvent(Event.ACTIVATE, null);');
+    source = replace(source, bound, `            if (isDisabled || pollingDestroyed || !isBind) {
+                binder.getService().stopSelf();
+                return;
+            }
+` + bound);
     source = replace(source, '            fireEvent(Event.FAILURE, "\'service disconnected\'");', `            isBind = false;
             BackgroundMode.this.service = null;
             disablePollingWebView(false);
@@ -94,19 +116,57 @@ function patchForegroundService(source) {
     source = replace(source, 'import android.content.Context;', `import android.content.Context;
 import android.content.pm.ServiceInfo;`);
     source = replace(source, 'return START_STICKY;', 'return START_NOT_STICKY;');
+    source = replace(source, 'public static final int NOTIFICATION_ID = -574543954;',
+        'public static final int NOTIFICATION_ID = -574543954;\n\n    private boolean notificationActive;');
     source = replace(source, 'PendingIntent.FLAG_UPDATE_CURRENT);',
         'PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);');
-    source = method(source, 'private void keepAwake()', `        JSONObject settings = BackgroundMode.getSettings();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTIFICATION_ID, makeNotification(settings), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
-        } else {
-            startForeground(NOTIFICATION_ID, makeNotification(settings));
-        }
-        PowerManager pm = (PowerManager)getSystemService(POWER_SERVICE);
-        wakeLock = pm.newWakeLock(PARTIAL_WAKE_LOCK, "backgroundmode:wakelock");
-        wakeLock.acquire();`);
-    source = method(source, 'protected void updateNotification (JSONObject settings)', `        Notification notification = makeNotification(settings);
-        getNotificationManager().notify(NOTIFICATION_ID, notification);`);
+    source = method(source, 'private void keepAwake()', `        synchronized (this) {
+            JSONObject settings = BackgroundMode.getSettings();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(NOTIFICATION_ID, makeNotification(settings), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
+            } else {
+                startForeground(NOTIFICATION_ID, makeNotification(settings));
+            }
+            PowerManager pm = (PowerManager)getSystemService(POWER_SERVICE);
+            wakeLock = pm.newWakeLock(PARTIAL_WAKE_LOCK, "backgroundmode:wakelock");
+            wakeLock.acquire();
+            notificationActive = true;
+        }`);
+    source = method(source, 'private void sleepWell()', `        synchronized (this) {
+            if (!notificationActive && wakeLock == null) return;
+            notificationActive = false;
+            stopForeground(true);
+            getNotificationManager().cancel(NOTIFICATION_ID);
+            if (wakeLock != null) {
+                if (wakeLock.isHeld()) wakeLock.release();
+                wakeLock = null;
+            }
+        }`);
+    source = method(source, 'public void onDestroy()', `        try {
+            sleepWell();
+        } finally {
+            super.onDestroy();
+        }`);
+    source = method(source, 'protected void updateNotification (JSONObject settings)', `        synchronized (this) {
+            if (!notificationActive) return;
+            Notification notification = makeNotification(settings);
+            getNotificationManager().notify(NOTIFICATION_ID, notification);
+        }`);
+    source = replace(source, 'String CHANNEL_ID = "cordova-plugin-background-mode-id";',
+        'String CHANNEL_ID = "evnotify-bluetooth-monitoring-v1";');
+    source = replace(source, 'CharSequence name = "cordova-plugin-background-mode";',
+        'CharSequence name = "EVNotify Bluetooth monitoring";');
+    source = replace(source, 'String description = "cordova-plugin-background-moden notification";',
+        'String description = "Silent Bluetooth monitoring and battery state of charge";');
+    source = replace(source, 'mChannel.setDescription(description);', `mChannel.setDescription(description);
+            mChannel.setSound(null, null);
+            mChannel.enableVibration(false);`);
+    source = replace(source, '.setOngoing(true)', `.setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setDefaults(0)
+            .setSound(null)
+            .setVibrate(new long[0])
+            .setPriority(Notification.PRIORITY_LOW)`);
     source = method(source, 'private int getIconResId (JSONObject settings)', `        String icon = settings.optString("icon", NOTIFICATION_ICON);
         int resId = getIconResId(icon, "mipmap");
         if (resId == 0) resId = getIconResId(icon, "drawable");
@@ -173,6 +233,7 @@ function hook(context) {
         manifest.find('application').remove(duplicate);
     }
     service.set('android:foregroundServiceType', 'connectedDevice');
+    service.set('android:stopWithTask', 'true');
     fs.writeFileSync(manifestFile, manifest.write({ indent: 4 }) + '\n');
 }
 

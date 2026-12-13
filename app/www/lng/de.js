@@ -103,7 +103,7 @@ export default {
     OBD2_DEVICE_PAIR: 'Nicht aufgelistet? Neues Gerät hier pairen',
     BLUETOOTH_AUTO_ENABLE: 'Bluetooth automatisch aktivieren',
     BLUETOOTH_BACKGROUND_MONITORING: 'Bluetooth im Hintergrund weiter überwachen',
-    BLUETOOTH_BACKGROUND_MONITORING_DESCRIPTION: 'Erlaubt die Bluetooth-Überwachung bei gesperrtem Bildschirm oder während eine andere App geöffnet ist. Zeigt dabei eine Benachrichtigung an. Starte die Überwachung bei geöffneter EVNotify-App.',
+    BLUETOOTH_BACKGROUND_MONITORING_DESCRIPTION: 'Erlaubt die Bluetooth-Überwachung bei gesperrtem Bildschirm oder während eine andere App geöffnet ist. Zeigt dabei eine lautlose Benachrichtigung an. Das Wegwischen von EVNotify beendet die Überwachung. Starte die Überwachung bei geöffneter EVNotify-App.',
     AUTOBOOT: 'Beim Systemstart öffnen',
     KEEPAWAKE: 'Bildschirm aktiv lassen',
     NOTIFICATION_TYPES: 'Benachrichtigungs-Typen',

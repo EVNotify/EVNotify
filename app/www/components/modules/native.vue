@@ -140,10 +140,11 @@ export default {
         if (plugin && typeof plugin.update === 'function') plugin.update(notification);
         else if (plugin && typeof plugin.schedule === 'function') plugin.schedule(notification);
     },
-    clearPersistentNotifications: function () {
+    clearPersistentNotifications: function (callback) {
         var plugin = getLocalNotificationPlugin();
 
-        if (plugin && typeof plugin.clearAll === 'function') plugin.clearAll();
+        if (plugin && typeof plugin.cancel === 'function') plugin.cancel(42, callback || noop);
+        else (callback || noop)();
     },
     onBackgroundActivate: function (callback) {
         var plugin = getBackgroundModePlugin();
