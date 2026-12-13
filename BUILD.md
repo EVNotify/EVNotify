@@ -50,7 +50,7 @@ For web/browser:
   npm install
   ./node_modules/.bin/rollup -c
   Ensure `app/www/client.js` has the intended `VERSION`, because the Settings page reads `window.VERSION` from that runtime config file.
-  npm run build:android:release
+  npm run build:android:release -- --buildConfig="$HOME/.config/evnotify/build.json"
 
   Release outputs:
 

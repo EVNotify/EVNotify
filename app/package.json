@@ -1,6 +1,6 @@
 {
   "name": "com.evnotify.app",
-  "version": "2.5.5",
+  "version": "2.8.0",
   "displayName": "EVNotify",
   "cordova": {
     "platforms": [
