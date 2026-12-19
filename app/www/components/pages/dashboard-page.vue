@@ -2,7 +2,7 @@
 <template>
     <div>
         <!-- <v-tour name="dashboard-tour" :steps="steps" :callbacks="tourCallbacks"></v-tour> -->
-        <toolbar @debugChanged="debugInfo()" class="v-step-1"></toolbar>
+        <toolbar class="v-step-1"></toolbar>
         <div class="content-within-page">
             <v-layout>
                 <v-flex xs12 sm6 offset-sm3>
@@ -64,6 +64,31 @@
                     </v-alert>
                     <div class="bottom-part">
                         <v-list two-line>
+                        <v-subheader>{{ translated.CONNECTION }}</v-subheader>
+                        <v-list-tile>
+                            <v-list-tile-action>
+                                <v-btn flat icon :rippled="false">
+                                    <img src="icons/blue/flash.svg" />
+                                </v-btn>
+                            </v-list-tile-action>
+                            <v-list-tile-content>
+                                <v-list-tile-title>{{ roundTo2Digits(obd2Data.DC_BATTERY_POWER) || 0 }} kW</v-list-tile-title>
+                                <v-list-tile-sub-title>{{ translated.DC_BATTERY_POWER }}</v-list-tile-sub-title>
+                            </v-list-tile-content>
+                        </v-list-tile>
+                        <v-list-tile>
+                            <v-list-tile-action>
+                                <v-btn flat icon :rippled="false">
+                                    <img src="icons/blue/flash.svg" />
+                                </v-btn>
+                            </v-list-tile-action>
+                            <v-list-tile-content>
+                                <v-list-tile-title :class="{'charging-active': obd2Data.CHARGING}">
+                                    {{ chargingStatusValue }}
+                                </v-list-tile-title>
+                                <v-list-tile-sub-title>{{ chargingStatusLabel }}</v-list-tile-sub-title>
+                            </v-list-tile-content>
+                        </v-list-tile>
                         <v-subheader>{{ translated.BATTERY_TEMPERATURE }}</v-subheader>
                         <v-list-tile>
                             <v-list-tile-action>
@@ -85,6 +110,17 @@
                                 </p> °C
                             </v-list-tile-title>
                                 <v-list-tile-sub-title>{{ translated.BATTERY_TEMPERATURE_SHORTS }}</v-list-tile-sub-title>
+                            </v-list-tile-content>
+                        </v-list-tile>
+                        <v-list-tile v-if="obd2Data.BATTERY_FAN_SPEED != null">
+                            <v-list-tile-action>
+                                <v-btn flat icon :ripple="false">
+                                    <img src="icons/blue/power.svg" />
+                                </v-btn>
+                            </v-list-tile-action>
+                            <v-list-tile-content>
+                                <v-list-tile-title>{{ obd2Data.BATTERY_FAN_SPEED || 0 }}</v-list-tile-title>
+                                <v-list-tile-sub-title>{{ translated.BATTERY_FAN_SPEED }}</v-list-tile-sub-title>
                             </v-list-tile-content>
                         </v-list-tile>
                         <v-subheader>{{ translated.BATTERY_DATA }}</v-subheader>
@@ -110,6 +146,17 @@
                                 <v-list-tile-sub-title>{{ translated.DC_BATTERY_CURRENT }}</v-list-tile-sub-title>
                             </v-list-tile-content>
                         </v-list-tile>
+                        <v-list-tile class="double-line" v-if="obd2Data.BATTERY_CELL_VOLTAGE_MIN != null && obd2Data.BATTERY_CELL_VOLTAGE_MAX != null && obd2Data.BATTERY_CELL_VOLTAGE_DELTA != null">
+                            <v-list-tile-action>
+                                <v-btn flat icon :rippled="false">
+                                    <img src="icons/blue/battery_100.svg" />
+                                </v-btn>
+                            </v-list-tile-action>
+                            <v-list-tile-content>
+                                <v-list-tile-title>{{ formatCellVoltage(obd2Data.BATTERY_CELL_VOLTAGE_MIN) }} V / {{ formatCellVoltage(obd2Data.BATTERY_CELL_VOLTAGE_MAX) }} V / {{ formatCellVoltageDelta(obd2Data.BATTERY_CELL_VOLTAGE_DELTA) }} mV</v-list-tile-title>
+                                <v-list-tile-sub-title>{{ translated.BATTERY_CELL_VOLTAGE_SHORTS }}</v-list-tile-sub-title>
+                            </v-list-tile-content>
+                        </v-list-tile>
                         <v-list-tile class="double-line">
                             <v-list-tile-action>
                                 <v-btn flat icon :rippled="false">
@@ -119,6 +166,17 @@
                             <v-list-tile-content>
                                 <v-list-tile-title>{{ obd2Data.CUMULATIVE_ENERGY_CHARGED || 0 }} kWh / {{ obd2Data.CUMULATIVE_ENERGY_DISCHARGED || 0 }} kWh</v-list-tile-title>
                                 <v-list-tile-sub-title>{{ translated.CUMULATIVE_ENERGY_CHARGED }} / <br>{{ translated.CUMULATIVE_ENERGY_DISCHARGED }}</v-list-tile-sub-title>
+                            </v-list-tile-content>
+                        </v-list-tile>
+                        <v-list-tile v-if="obd2Data.ODO != null">
+                            <v-list-tile-action>
+                                <v-btn flat icon :rippled="false">
+                                    <img src="icons/blue/car.svg" />
+                                </v-btn>
+                            </v-list-tile-action>
+                            <v-list-tile-content>
+                                <v-list-tile-title>{{ obd2Data.ODO || 0 }} km</v-list-tile-title>
+                                <v-list-tile-sub-title>{{ translated.ODO }}</v-list-tile-sub-title>
                             </v-list-tile-content>
                         </v-list-tile>
                         <v-subheader>{{ translated.BATTERY_HEALTH }}</v-subheader>
@@ -155,6 +213,20 @@
                                 <v-list-tile-sub-title>{{ translated.AUX_BATTERY_VOLTAGE }}</v-list-tile-sub-title>
                             </v-list-tile-content>
                         </v-list-tile>
+                        <template v-if="additionalObd2Data.length">
+                            <v-subheader>{{ translated.ADDITIONAL_DATA }}</v-subheader>
+                            <v-list-tile v-for="entry in additionalObd2Data" :key="entry.key">
+                                <v-list-tile-action>
+                                    <v-btn flat icon :rippled="false">
+                                        <img src="icons/blue/adb.svg" />
+                                    </v-btn>
+                                </v-list-tile-action>
+                                <v-list-tile-content>
+                                    <v-list-tile-title>{{ entry.value }}</v-list-tile-title>
+                                    <v-list-tile-sub-title>{{ entry.label }}</v-list-tile-sub-title>
+                                </v-list-tile-content>
+                            </v-list-tile>
+                        </template>
                         </v-list>
                     </div>
                     </v-card-title>
@@ -192,8 +264,10 @@
     import translation from './../modules/translation.vue';
     import storage from './../modules/storage.vue';
     import eventBus from './../modules/event.vue';
+    import native from './../modules/native.vue';
     import snackbar from './../modules/snackbar.vue';
     import bottomBar from './../container/bottom-bar.vue';
+    import obdDebug from './../../js/obd-debug.js';
     import AMPERAE from './../cars/AMPERA_E.vue';
     import BOLTEV from './../cars/BOLT_EV.vue';
     import IONIQBEV from './../cars/IONIQ_BEV.vue';
@@ -249,6 +323,8 @@
                 communicationEstablished: false,
                 batteryIcon: 'icons/battery_unknown.svg',
                 debugSettings: {},
+                showedBluetoothPermissionError: false,
+                watchSession: 0,
                 syncMode: '',
                 steps: [{
                     target: '.v-step-1',
@@ -271,9 +347,6 @@
             };
         },
         watch: {
-            'obd2Data.SOC_DISPLAY': 'estimate',
-            'obd2Data.CHARGING': 'estimate',
-            'obd2Data.DC_BATTERY_POWER': 'estimate',
             'initialized': 'initMessage',
             'communicationEstablished': 'communicationMessage'
         },
@@ -291,7 +364,7 @@
             },
             powerAmountColor() {
                 if (this.obd2Data.CHARGING) return 'green';
-                return parseFloat(this.obd2Data.DC_BATTERY_POWER) <= 0 ? '#448aff' : 'red';
+                return parseFloat(this.obd2Data.DC_BATTERY_POWER) <= 0 ? '#00297A' : 'red';
             },
             totalRange() {
                 return parseInt((this.carCapacity / (this.consumption || 12.34)) * 100) || 0;
@@ -318,13 +391,74 @@
             finishTime() {
                 return helper.chargeTime(this.carCapacity, this.obd2Data.SOC_DISPLAY, this.obd2Data.SOC_BMS, this.obd2Data.DC_BATTERY_POWER || this.obd2Data.FAST_SPEED, "finishtime");
             },
+            activeChargePortLabel() {
+                if (this.obd2Data.RAPID_CHARGE_PORT) return this.translated.RAPID_CHARGE_PORT;
+                if (this.obd2Data.NORMAL_CHARGE_PORT) return this.translated.NORMAL_CHARGE_PORT;
+                if (this.obd2Data.SLOW_CHARGE_PORT) return this.translated.SLOW_CHARGE_PORT;
+                return '';
+            },
+            chargingStatusValue() {
+                if (!this.obd2Data.CHARGING) return this.translated.NO;
+
+                var portLabel = this.activeChargePortLabel;
+                return portLabel ? this.translated.YES + ' (' + portLabel + ')' : this.translated.YES;
+            },
+            chargingStatusLabel() {
+                return this.translated.CHARGING;
+            },
             carCapacity() {
                 const settingsCapacity = parseInt(storage.getValue('settings', {}).capacity) || 0;
 
                 return settingsCapacity || this.obd2Data.CAPACITY;
+            },
+            additionalObd2Data() {
+                var hiddenKeys = [
+                    'SOC_DISPLAY', 'SOC_BMS', 'CHARGING', 'SOH', 'AUX_BATTERY_VOLTAGE', 'DC_BATTERY_VOLTAGE',
+                    'DC_BATTERY_CURRENT', 'DC_BATTERY_POWER', 'BATTERY_MIN_TEMPERATURE', 'BATTERY_MAX_TEMPERATURE',
+                    'BATTERY_INLET_TEMPERATURE', 'BATTERY_CELL_VOLTAGE_MIN', 'BATTERY_CELL_VOLTAGE_MAX',
+                    'BATTERY_CELL_VOLTAGE_DELTA', 'BATTERY_FAN_SPEED', 'CUMULATIVE_ENERGY_CHARGED',
+                    'CUMULATIVE_ENERGY_DISCHARGED', 'ODO', 'CAPACITY', 'SLOW_SPEED', 'NORMAL_SPEED', 'FAST_SPEED',
+                    'SLOW_CHARGE_PORT', 'NORMAL_CHARGE_PORT', 'RAPID_CHARGE_PORT'
+                ];
+
+                return Object.keys(this.obd2Data)
+                    .filter(key => hiddenKeys.indexOf(key) === -1 && this.obd2Data[key] != null && /^[A-Z0-9_]+$/.test(key))
+                    .map(key => ({
+                        key,
+                        label: translation.translate(key),
+                        value: this.formatAdditionalValue(this.obd2Data[key])
+                    }));
             }
         },
         methods: {
+            decorateDebugParser() {
+                var self = this;
+                var component = self.$refs[self.car];
+
+                if (!component || typeof component.parseData !== 'function' || component.__debugWrapped) return;
+                var originalParseData = component.parseData;
+
+                component.parseData = function(raw) {
+                    var commandLabel = obdDebug.getCommandLabel(this);
+                    var parsed = originalParseData.call(this, raw);
+
+                    eventBus.$emit('obd2DebugData', obdDebug.buildHistoryEntry(
+                        self.car,
+                        commandLabel,
+                        raw,
+                        parsed
+                    ));
+                    return parsed;
+                };
+                component.__debugWrapped = true;
+            },
+            formatBoolean(value) {
+                return value ? this.translated.YES : this.translated.NO;
+            },
+            formatAdditionalValue(value) {
+                if (typeof value === 'boolean') return this.formatBoolean(value);
+                return value;
+            },
             dataOutdated() {
                 const now = parseInt(new Date() / 1000);
                 const lastUpdate = this.timestamp;
@@ -358,6 +492,14 @@
             formatDecimalTime(time) {
                 return helper.convertDecimalTime(time) + 'h';
             },
+            formatCellVoltage(num) {
+                if (!isNaN(parseFloat(num)) && isFinite(num)) return parseFloat(num).toFixed(3);
+                return '0.000';
+            },
+            formatCellVoltageDelta(num) {
+                if (!isNaN(parseFloat(num)) && isFinite(num)) return Math.round(parseFloat(num) * 1000);
+                return 0;
+            },
             roundTo2Digits(num) {
                 if (!isNaN(parseFloat(num)) && isFinite(num)) return parseFloat(num).toFixed(2);
                 return 0;
@@ -368,6 +510,33 @@
             },
             pushData(callback) {
                 var self = this;
+                var extendedFieldMap = {
+                    SOH: 'soh',
+                    CHARGING: 'charging',
+                    RAPID_CHARGE_PORT: 'rapidChargePort',
+                    NORMAL_CHARGE_PORT: 'normalChargePort',
+                    SLOW_CHARGE_PORT: 'slowChargePort',
+                    AUX_BATTERY_VOLTAGE: 'auxBatteryVoltage',
+                    DC_BATTERY_CURRENT: 'dcBatteryCurrent',
+                    DC_BATTERY_VOLTAGE: 'dcBatteryVoltage',
+                    DC_BATTERY_POWER: 'dcBatteryPower',
+                    CUMULATIVE_ENERGY_CHARGED: 'cumulativeEnergyCharged',
+                    CUMULATIVE_ENERGY_DISCHARGED: 'cumulativeEnergyDischarged',
+                    BATTERY_MIN_TEMPERATURE: 'batteryMinTemperature',
+                    BATTERY_MAX_TEMPERATURE: 'batteryMaxTemperature',
+                    BATTERY_INLET_TEMPERATURE: 'batteryInletTemperature',
+                    BATTERY_CELL_VOLTAGE_MIN: 'batteryCellVoltageMin',
+                    BATTERY_CELL_VOLTAGE_MAX: 'batteryCellVoltageMax',
+                    BATTERY_CELL_VOLTAGE_DELTA: 'batteryCellVoltageDelta',
+                    BATTERY_FAN_SPEED: 'batteryFanSpeed',
+                    ODO: 'odo'
+                };
+                var extendedPayload = {
+                    akey: storage.getValue('akey'),
+                    token: storage.getValue('token')
+                };
+
+                Object.keys(extendedFieldMap).forEach(key => extendedPayload[extendedFieldMap[key]] = self.obd2Data[key]);
 
                 http.sendRequest('POST', 'soc', {
                     akey: storage.getValue('akey'),
@@ -378,25 +547,7 @@
                     // TODO: if err.status===0, the request failed because of a timeout, which most likely means that there is no internet connection. We could collect all of these failed requests and push them later to keep history.
                     self.syncEventEmitter(err, 'upload');
                     if (!err) {
-                        // push extended data
-                        http.sendRequest('POST', 'extended', {
-                            akey: storage.getValue('akey'),
-                            token: storage.getValue('token'),
-                            soh: self.obd2Data.SOH,
-                            charging: self.obd2Data.CHARGING,
-                            rapidChargePort: self.obd2Data.RAPID_CHARGE_PORT,
-                            normalChargePort: self.obd2Data.NORMAL_CHARGE_PORT,
-                            slowChargePort: self.obd2Data.SLOW_CHARGE_PORT,
-                            auxBatteryVoltage: self.obd2Data.AUX_BATTERY_VOLTAGE,
-                            dcBatteryCurrent: self.obd2Data.DC_BATTERY_CURRENT,
-                            dcBatteryVoltage: self.obd2Data.DC_BATTERY_VOLTAGE,
-                            dcBatteryPower: self.obd2Data.DC_BATTERY_POWER,
-                            cumulativeEnergyCharged: self.obd2Data.CUMULATIVE_ENERGY_CHARGED,
-                            cumulativeEnergyDischarged: self.obd2Data.CUMULATIVE_ENERGY_DISCHARGED,
-                            batteryMinTemperature: self.obd2Data.BATTERY_MIN_TEMPERATURE,
-                            batteryMaxTemperature: self.obd2Data.BATTERY_MAX_TEMPERATURE,
-                            batteryInletTemperature: self.obd2Data.BATTERY_INLET_TEMPERATURE
-                        }, false, err => {
+                        http.sendRequest('POST', 'extended', extendedPayload, false, err => {
                             // TODO: if err.status===0, the request failed because of a timeout, which most likely means that there is no internet connection. We could collect all of these failed requests and push them later to keep history.
                             self.syncEventEmitter(err, 'upload');
                             if (typeof callback === 'function') callback(err);
@@ -434,35 +585,43 @@
                     // TODO: if err.status===0, the request failed because of a timeout, which most likely means that there is no internet connection. We could collect all of these failed requests and push them later to keep history.
                         self.syncEventEmitter(err, 'download');
                         if (err || !res) return;
-                        // update extended data
-                        Vue.set(self.obd2Data, 'SOH', res.soh);
-                        Vue.set(self.obd2Data, 'CHARGING', res.charging);
-                        Vue.set(self.obd2Data, 'RAPID_CHARGE_PORT', res.rapid_charge_port);
-                        Vue.set(self.obd2Data, 'NORMAL_CHARGE_PORT', res.normal_charge_port);
-                        Vue.set(self.obd2Data, 'SLOW_CHARGE_PORT', res.slow_charge_port);
-                        Vue.set(self.obd2Data, 'AUX_BATTERY_VOLTAGE', res.aux_battery_voltage);
-                        Vue.set(self.obd2Data, 'DC_BATTERY_VOLTAGE', res.dc_battery_voltage);
-                        Vue.set(self.obd2Data, 'DC_BATTERY_CURRENT', res.dc_battery_current);
-                        Vue.set(self.obd2Data, 'DC_BATTERY_POWER', res.dc_battery_power);
-                        Vue.set(self.obd2Data, 'CUMULATIVE_ENERGY_CHARGED', res.cumulative_energy_charged);
-                        Vue.set(self.obd2Data, 'CUMULATIVE_ENERGY_DISCHARGED', res.cumulative_energy_discharged);
-                        Vue.set(self.obd2Data, 'BATTERY_MIN_TEMPERATURE', res.battery_min_temperature);
-                        Vue.set(self.obd2Data, 'BATTERY_MAX_TEMPERATURE', res.battery_max_temperature);
-                        Vue.set(self.obd2Data, 'BATTERY_INLET_TEMPERATURE', res.battery_inlet_temperature);
+                        var extendedFieldMap = {
+                            SOH: 'soh',
+                            CHARGING: 'charging',
+                            RAPID_CHARGE_PORT: 'rapid_charge_port',
+                            NORMAL_CHARGE_PORT: 'normal_charge_port',
+                            SLOW_CHARGE_PORT: 'slow_charge_port',
+                            AUX_BATTERY_VOLTAGE: 'aux_battery_voltage',
+                            DC_BATTERY_VOLTAGE: 'dc_battery_voltage',
+                            DC_BATTERY_CURRENT: 'dc_battery_current',
+                            DC_BATTERY_POWER: 'dc_battery_power',
+                            CUMULATIVE_ENERGY_CHARGED: 'cumulative_energy_charged',
+                            CUMULATIVE_ENERGY_DISCHARGED: 'cumulative_energy_discharged',
+                            BATTERY_MIN_TEMPERATURE: 'battery_min_temperature',
+                            BATTERY_MAX_TEMPERATURE: 'battery_max_temperature',
+                            BATTERY_INLET_TEMPERATURE: 'battery_inlet_temperature',
+                            BATTERY_CELL_VOLTAGE_MIN: 'battery_cell_voltage_min',
+                            BATTERY_CELL_VOLTAGE_MAX: 'battery_cell_voltage_max',
+                            BATTERY_CELL_VOLTAGE_DELTA: 'battery_cell_voltage_delta',
+                            BATTERY_FAN_SPEED: 'battery_fan_speed',
+                            ODO: 'odo'
+                        };
+
+                        Object.keys(extendedFieldMap).forEach(key => {
+                            if (Object.prototype.hasOwnProperty.call(res, extendedFieldMap[key])) {
+                                Vue.set(self.obd2Data, key, res[extendedFieldMap[key]]);
+                            }
+                        });
                     }, 10000);
                 }, 10000);
             },
             startWatch() {
                 var self = this;
-
-                // if push enabled, subscribe, otherwise unsubscribe
-                if (window.cordova && window.FCMPlugin) {
-                    if (self.push) FCMPlugin.subscribeToTopic(storage.getValue('token'));
-                    else FCMPlugin.unsubscribeFromTopic(storage.getValue('token'));
-                }
-
-                // if device set and car supported, start watch
-                if (self.device && self.supportedCars.indexOf(self.car) !== -1) {
+                var session = ++self.watchSession;
+                if (self.debugSettings.forceSyncModes) self.syncMode = storage.getValue('lstSyncMode', 'download');
+                var startBluetoothWatch = () => {
+                    self.showedBluetoothPermissionError = false;
+                    native.setBluetoothMonitoringActive(self.syncMode !== 'download');
                     self.bluetoothInterval = setInterval(() => {
                         var proceed = () => {
                             // wait, until currenct connect process finished
@@ -550,30 +709,6 @@
                     self.syncInterval = setInterval(() => {
                         self.syncIntervalHandler();
                     }, 10000);
-                    // listener for location changes to push location to server
-                    if (storage.getValue('locationsync')) {
-                        self.locationWatcher = navigator.geolocation.watchPosition((pos) => {
-                            // send location if communication is established
-                            if (!self.communicationEstablished) return;
-                            http.sendRequest('POST', 'location', {
-                                akey: storage.getValue('akey'),
-                                token: storage.getValue('token'),
-                                location: {
-                                    latitude: pos.coords.latitude,
-                                    longitude: pos.coords.longitude,
-                                    speed: pos.coords.speed,
-                                    timestamp: pos.timestamp,
-                                    accuracy: pos.coords.accuracy
-                                }
-                            }, false, err => { 
-                                // TODO: if err.status===0, the request failed because of a timeout, which most likely means that there is no internet connection. We could collect all of these failed requests and push them later to keep history. 
-                            }, 2000);
-                        }, err => console.log(err), {
-                            maximumAge: 2000,
-                            timeout: 5000,
-                            enableHighAccuracy: true
-                        });
-                    }
                     // watch for charging interrupted
                     self.chargingWatcher = setInterval(() => {
                         var soc = self.obd2Data.SOC_DISPLAY || self.obd2Data.SOC_BMS;
@@ -618,6 +753,7 @@
                     if (self.debugSettings.forceSyncModes) {
                         eventBus.$on('forcedSyncMode', function(type) {
                             self.syncMode = type;
+                            native.setBluetoothMonitoringActive(false);
                             self.$emit('syncModeChanged', type);
                             // reset all keys
                             for (var key in self.obd2Data) {
@@ -626,31 +762,95 @@
                                 }
                             }
                             if (self.syncMode === 'download') {
+                                var car = self.$refs[self.car];
+                                if (car && typeof car.stopPolling === 'function') car.stopPolling();
                                 // disconnect from obd2 device
                                 bluetoothSerial.disconnect(() => {
                                     self.communicationEstablished = self.initialized = false;
                                 }, () => self.communicationEstablished = self.initialized = false);
+                            } else {
+                                native.requestBluetoothPermissions(() => {
+                                    if (session === self.watchSession) native.setBluetoothMonitoringActive(self.syncMode !== 'download');
+                                }, () => {
+                                    if (session === self.watchSession) self.$refs.snackbar.setMessage('BLUETOOTH_PERMISSION_REQUIRED', true, 'error');
+                                });
                             }
                             self.syncIntervalHandler(); // force new sync
                         });
                         eventBus.$emit('forcedSyncMode', (self.syncMode = storage.getValue('lstSyncMode', 'download')));
                         eventBus.$emit('syncModeChanged', self.syncMode);
                     } else self.syncIntervalHandler(); // start sync on beginning
-                } else {
-                    // the sync interval
+                };
+                var handleBluetoothPermissionDenied = () => {
+                    if (session !== self.watchSession) return;
+                    native.setBluetoothMonitoringActive(false);
+                    self.initialized = false;
+                    eventBus.$emit('bluetoothChanged', 'disabled');
                     self.syncInterval = setInterval(() => {
                         self.pullData();
                     }, 10000);
                     self.pullData();
-                    self.$refs.snackbar.setMessage(((!self.device) ? 'NO_DEVICE_SELECTED' : 'NO_CAR_SELECTED'), !!self.device, 'warning');
+                    if (!self.showedBluetoothPermissionError) {
+                        self.showedBluetoothPermissionError = true;
+                        self.$refs.snackbar.setMessage('BLUETOOTH_PERMISSION_REQUIRED', true, 'error');
+                    }
+                };
+
+                // if push enabled, subscribe, otherwise unsubscribe
+                if (native.isCordova()) {
+                    if (self.push) native.subscribeToPushTopic(storage.getValue('token'));
+                    else native.unsubscribeFromPushTopic(storage.getValue('token'));
+                }
+
+                var startAfterBluetoothPermission = () => {
+                    if (session !== self.watchSession) return;
+                    // if device set and car supported, start watch
+                    if (self.device && self.supportedCars.indexOf(self.car) !== -1) {
+                        startBluetoothWatch();
+                        // listener for location changes to push location to server
+                        if (storage.getValue('locationsync')) {
+                            self.locationWatcher = navigator.geolocation.watchPosition((pos) => {
+                                // send location if communication is established
+                                if (!self.communicationEstablished) return;
+                                http.sendRequest('POST', 'location', {
+                                    akey: storage.getValue('akey'),
+                                    token: storage.getValue('token'),
+                                    location: {
+                                        latitude: pos.coords.latitude,
+                                        longitude: pos.coords.longitude,
+                                        speed: pos.coords.speed,
+                                        timestamp: pos.timestamp,
+                                        accuracy: pos.coords.accuracy
+                                    }
+                                }, false, err => { 
+                                    // TODO: if err.status===0, the request failed because of a timeout, which most likely means that there is no internet connection. We could collect all of these failed requests and push them later to keep history. 
+                                }, 2000);
+                            }, err => console.log(err), {
+                                maximumAge: 2000,
+                                timeout: 5000,
+                                enableHighAccuracy: true
+                            });
+                        }
+                    } else {
+                        // the sync interval
+                        self.syncInterval = setInterval(() => {
+                            self.pullData();
+                        }, 10000);
+                        self.pullData();
+                        self.$refs.snackbar.setMessage(((!self.device) ? 'NO_DEVICE_SELECTED' : 'NO_CAR_SELECTED'), !!self.device, 'warning');
+                    }
+                };
+
+                if (self.device && self.supportedCars.indexOf(self.car) !== -1 && self.syncMode !== 'download') {
+                    native.requestBluetoothPermissions(startAfterBluetoothPermission, handleBluetoothPermissionDenied);
+                } else {
+                    native.setBluetoothMonitoringActive(false);
+                    startAfterBluetoothPermission();
                 }
                 
                 // plugin handling based on local device settings
-                window.plugins.insomnia[((storage.getValue('keepawake') ? 'keepAwake' : 'allowSleepAgain'))]();
-                cordova.plugins.autoStart[((storage.getValue('autoboot') ? 'enable' : 'disable'))]();
-            },
-            debugInfo() {
-                this.$refs.snackbar.setMessage('DEBUG_MODE_' + ((DEBUG) ? 'ENABLED' : 'DISABLED'));
+                native.setKeepAwake(storage.getValue('keepawake'));
+                native.setAutoStart(storage.getValue('autoboot'));
             },
             initMessage() {
                 if (this.initialized) this.$refs.snackbar.setMessage('INITIALIZATION');
@@ -659,6 +859,8 @@
                 if (this.communicationEstablished) this.$refs.snackbar.setMessage('ESTABLISHED', false, 'success');
             },
             clear() {
+                this.watchSession++;
+                native.setBluetoothMonitoringActive(false);
                 clearInterval(this.bluetoothInterval);
                 clearInterval(this.syncInterval);
                 clearInterval(this.chargingWatcher);
@@ -668,21 +870,7 @@
                 this.$refs.snackbar.setMessage('STANDBY_MODE_ACTIVATED', false, 'warning');
             },
             updateNotification(soc) {
-                var debugSettings = storage.getValue('debugSettings', {});
-
-                if (debugSettings.persistentNotification) {
-                    cordova.plugins.notification.local.update({
-                        id: 42,
-                        text: 'SOC: ' + soc + '%',
-                        priority: 1
-                    });
-                }
-                if (debugSettings.backgroundMode) {
-                    cordova.plugins.backgroundMode.configure({
-                        title: 'EVNotify',
-                        text: 'SOC: ' + soc + '%'
-                    });
-                }
+                eventBus.$emit('socChanged', soc);
             }
         },
         components: {
@@ -721,14 +909,19 @@
             self.consumption = parseFloat(storage.getValue('settings', {}).consumption) || 0;
             self.socThreshold = parseInt(storage.getValue('settings', {}).soc) || 0;
             self.debugSettings = storage.getValue('debugSettings', {});
+            eventBus.$off('backgroundModeError');
+            eventBus.$on('backgroundModeError', () => {
+                if (self.$refs.snackbar) self.$refs.snackbar.setMessage('BACKGROUND_MODE_ERROR', true, 'error');
+            });
+            self.decorateDebugParser();
 
             // apply backbuttonPressed listener to handle exit or back
             eventBus.$off('backbuttonPressed');
             eventBus.$on('backbuttonPressed', function (e) {
                 if (self.$route.path === '/dashboard' || self.$route.path === '/') {
                     e.preventDefault();
-                    cordova.plugins.notification.local.clearAll();
-                    cordova.plugins.backgroundMode.disable();
+                    eventBus.$emit('socNotificationStop');
+                    native.disableBackgroundMode();
                     // end bluetooth connection, force standby mode
                     self.clear();
                     if (typeof bluetoothSerial === 'undefined') return navigator.app.exitApp();
@@ -804,6 +997,11 @@
                     self.notificationSent = false;
                 }
             });
+            eventBus.$off('obd2DebugData');
+            eventBus.$on('obd2DebugData', function(entry) {
+                obdDebug.appendHistory(entry);
+                eventBus.$emit('obd2DebugDataLive');
+            });
             eventBus.$off('obd2Error');
             eventBus.$on('obd2Error', function (error) {
                 self.$refs.snackbar.setMessage('OBD2_ERROR', false, 'warning');
@@ -825,6 +1023,7 @@
 
             // wait for cordova device to be ready - apply listener, if not ready yet
             eventBus.$off('deviceReady');
+            self.decorateDebugParser();
             if (self.$root.deviceReady) self.startWatch();
             else {
                 eventBus.$on('deviceReady', function () {
@@ -832,10 +1031,11 @@
                 });
             }
             // start the tour
-            if (!storage.getValue('tour_completed_dashboard')) {
+            const dashboardTour = self.$tours && self.$tours['dashboard-tour'];
+            if (dashboardTour && self.$route.meta.monitoringView === 'dashboard' && !storage.getValue('tour_completed_dashboard')) {
                 // translate the tour and start afterwards
                 self.steps.forEach(step => step.content = translation.translate(step.content));
-                self.$tours['dashboard-tour'].start();
+                dashboardTour.start();
             }
         }
     }
@@ -891,11 +1091,15 @@
     color: #1976d2;
 }
 .progress-cycle-text-container i {
-    color: #448aff;
+    color: #00297A;
 }
 
 .temperature-text {
     display: inline;
+}
+
+.charging-active {
+    color: #2e7d32;
 }
 
 .last-tile {
@@ -911,7 +1115,7 @@
 
 <style>
 .vueperslides__arrows .vueperslides__arrow {
-    fill: #448aff;
+    fill: #00297A;
 }
 .v-list--two-line .v-list__tile {
     height: 60px;

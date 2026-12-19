@@ -5,6 +5,9 @@
             <md-progress-spinner md-mode="indeterminate" :md-stroke="2"></md-progress-spinner>
         </div>
         <transition name="fade">
+            <router-view name="monitoring" v-show="$route.meta.monitoringView === 'dashboard'"></router-view>
+        </transition>
+        <transition name="fade">
             <router-view></router-view>
         </transition>
         <md-dialog-alert :md-active.sync="$root.updateAvailable" :md-title="updateTitle" :md-content="updateText" />

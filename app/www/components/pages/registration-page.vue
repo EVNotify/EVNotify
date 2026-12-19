@@ -45,6 +45,7 @@
     import http from './../modules/http.vue';
     import translation from './../modules/translation.vue';
     import storage from './../modules/storage.vue';
+    import authSession from '../../js/auth-session.js';
     import settings from './../container/settings.vue';
     import eventBus from './../modules/event.vue';
 
@@ -86,26 +87,36 @@
                         self.passwordRepeat.length < 6 || !self.comparePasswords()) {
                         return self.secondStepError = translation.translate('CHECK_INPUTS');
                     }
+                    const session = authSession.capture();
+                    const password = self.password;
                     // get an available key
                     http.sendRequest('GET', 'key', {}, true, (err, res) => {
-                        if (!err && res && res.akey) {
-                            self.akey = res.akey;
+                        if (!authSession.isUnchanged(session)) {
+                            self.secondStepError = translation.translate('UNEXPECTED_ERROR');
+                            return;
+                        }
+                        // Older backends may return a numeric JSON account key.
+                        const akey = !err && res && (typeof res.akey === 'string' ||
+                            (typeof res.akey === 'number' && isFinite(res.akey))) ? String(res.akey) : '';
+                        if (akey) {
+                            self.akey = akey;
                             // register account with password
                             http.sendRequest('POST', 'register', {
-                                akey: self.akey,
-                                password: self.password
+                                akey,
+                                password
                             }, true, (err, res) => {
                                 if (!err && res && res.token) {
-                                    storage.setValue('akey', self.akey);
-                                    storage.setValue('token', res.token);
-                                    self[id] = true; // mark the current step as valid
-                                    nextPage();
-                                    eventBus.$emit('registration_accountCreated');
+                                    authSession.accept(akey, res.token, () => {
+                                        self[id] = true; // mark current step as valid
+                                        nextPage();
+                                        eventBus.$emit('registration_accountCreated');
+                                    }, () => self.secondStepError = translation.translate('UNEXPECTED_ERROR'), session, self.settingsObj || {});
                                 } else self.secondStepError = translation.translate('UNEXPECTED_ERROR');
                             });
                         } else self.secondStepError = translation.translate('UNEXPECTED_ERROR');
                     });
                 } else if (id === 'third') {
+                    const session = authSession.capture();
                     // update the settings
                     http.sendRequest('PUT', 'settings', {
                         akey: storage.getValue('akey'),
@@ -113,8 +124,9 @@
                         settings: self.settingsObj
                     }, true, (err, res) => {
                         if (!err && res && res.settings != null) {
-                            storage.setValue('settings', res.settings);
-                            self.$router.push('/dashboard');
+                            authSession.saveSettings(res.settings, res.settings.lng,
+                                () => self.$router.push('/dashboard'),
+                                () => self.thirdStepError = translation.translate('UNEXPECTED_ERROR'), session);
                         } else self.thirdStepError = translation.translate('UNEXPECTED_ERROR'); 
                     });
                 } else {

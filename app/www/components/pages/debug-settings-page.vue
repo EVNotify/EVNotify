@@ -20,10 +20,6 @@
                     <md-switch v-model="debug.persistentNotification"></md-switch>
                 </md-list-item>
                 <md-list-item>
-                    <span class="md-list-item-text">BACKGROUND_MODE</span>
-                    <md-switch v-model="debug.backgroundMode"></md-switch>
-                </md-list-item>
-                <md-list-item>
                     <span class="md-list-item-text">REALTIME_SYNC</span>
                     <md-switch v-model="debug.realtimeSync"></md-switch>
                 </md-list-item>
@@ -93,6 +89,8 @@
             // listener for save
             eventBus.$off('debugsettings_save');
             eventBus.$on('debugsettings_save', () => {
+                // This preference is now managed by normal Settings.
+                self.debug.backgroundMode = !!storage.getValue('debugSettings', {}).backgroundMode;
                 storage.setValue('debugSettings', self.debug);
                 eventBus.$emit('resturlChanged');
                 eventBus.$emit('persistentNotificationChanged');

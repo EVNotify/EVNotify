@@ -1,0 +1,7 @@
+{
+  "name": "cordova-plugin-legacy-storage",
+  "version": "1.0.0",
+  "description": "Copy-only recovery of EVNotify credentials from the legacy Android WebView origin",
+  "cordova": { "id": "cordova-plugin-legacy-storage", "platforms": ["android"] },
+  "license": "MIT"
+}

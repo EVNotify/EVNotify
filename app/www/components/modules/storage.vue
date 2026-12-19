@@ -26,6 +26,8 @@
 
             if (key && typeof key === 'string' && window.localStorage) {
                 value = window.localStorage.getItem(key);
+                // Account identifiers are opaque strings, including leading zeroes.
+                if (key === 'akey' || key === 'token') return value === null ? '' : value;
                 // try to detect JSON object or array to return parsed value
                 if (typeof value === 'string' && (value.substr(0, 2) === '{"' || value.substr(0, 2) === '[{')) {
                     try {
