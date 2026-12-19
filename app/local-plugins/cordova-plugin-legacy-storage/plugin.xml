@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plugin xmlns="http://apache.org/cordova/ns/plugins/1.0" id="cordova-plugin-legacy-storage" version="1.0.0">
+    <name>EVNotifyLegacyStorage</name>
+    <js-module src="www/legacy-storage.js" name="LegacyStorage">
+        <clobbers target="evnotifyLegacyStorage" />
+    </js-module>
+    <js-module src="www/keys.js" name="keys" />
+    <platform name="android">
+        <config-file target="res/xml/config.xml" parent="/*">
+            <feature name="EVNotifyLegacyStorage">
+                <param name="android-package" value="com.evnotify.storage.LegacyStorage" />
+            </feature>
+        </config-file>
+        <source-file src="src/android/LegacyStorage.java" target-dir="src/com/evnotify/storage" />
+        <asset src="src/keys.json" target="legacy-storage-keys.json" />
+        <asset src="www/legacy-storage-recovery.html" target="legacy-storage-recovery.html" />
+        <asset src="www/legacy-storage-reader.js" target="legacy-storage-reader.js" />
+    </platform>
+</plugin>

@@ -340,6 +340,7 @@
 <script>
     import http from './../modules/http.vue';
     import storage from './../modules/storage.vue';
+    import authSession from '../../js/auth-session.js';
     import translation from './../modules/translation.vue';
     import eventBus from './../modules/event.vue';
     import helper from './../modules/helper.vue';
@@ -578,6 +579,7 @@
             },
             resetToken() {
                 var self = this;
+                const session = authSession.capture(undefined, { akey: self.akey, token: self.token });
 
                 // reset token and store new generated token
                 http.sendRequest('PUT', 'renewtoken', {
@@ -587,10 +589,15 @@
                 }, true, (err, res) => {
                     if (!err && res && res.token) {
                         // subscribe to new token and unsubsribe from previous one
-                        if (native.isCordova()) native.unsubscribeFromPushTopic(storage.getValue('token'));
-                        storage.setValue('token', (self.token = res.token));
-                        if (native.isCordova()) native.subscribeToPushTopic(storage.getValue('token'));
-                        self.$refs.snackbar.setMessage('TOKEN_RESETTED', false, 'success');
+                        const oldToken = storage.getValue('token');
+                        authSession.accept(session.akey, res.token, () => {
+                            self.token = res.token;
+                            if (native.isCordova()) {
+                                native.unsubscribeFromPushTopic(oldToken);
+                                native.subscribeToPushTopic(res.token);
+                            }
+                            self.$refs.snackbar.setMessage('TOKEN_RESETTED', false, 'success');
+                        }, () => self.$refs.snackbar.setMessage('UNEXPECTED_ERROR', false, 'error'), session);
                     } else self.$refs.snackbar.setMessage(((err && err.status === 401) ? 'INVALID_CREDENTIALS' : 'UNEXPECTED_ERROR'), false, 'error');
                 });
                 self.password = '';
@@ -626,10 +633,12 @@
                 self.password = self.newPassword = self.newPassword2 = '';
             },
             logout() {
-                storage.removeValue('akey');
-                storage.removeValue('token');
-                storage.removeValue('settings');
-                this.$router.push('/');
+                const oldToken = storage.getValue('token');
+                authSession.logout(() => {
+                    if (native.isCordova() && oldToken) native.unsubscribeFromPushTopic(oldToken);
+                    eventBus.$emit('socNotificationStop');
+                    this.$router.push('/');
+                }, () => this.$refs.snackbar.setMessage('UNEXPECTED_ERROR', false, 'error'));
             },
             countDevClick() {
                 var self = this;

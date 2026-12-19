@@ -1,6 +1,7 @@
 <!-- HTTP Module to send and handle HTTP requests -->
 <script>
     import EventBus from './event.vue';
+    import authSession from '../../js/auth-session.js';
 
     export default {
         /**
@@ -22,6 +23,9 @@
                 if (typeof fnc !== 'string') fnc = '';
                 if (params == null || typeof params !== 'object') params = {}; // ensure that it is a valid object
                 if (timeout == null || typeof timeout !== 'number') timeout = 0;
+                const passwordRequest = ['login', 'register', 'key', 'renewtoken', 'changepw'].includes(fnc) ||
+                    ['password', 'oldpassword', 'newpassword'].some(key => Object.prototype.hasOwnProperty.call(params, key));
+                const session = passwordRequest ? null : authSession.capture(RESTURL, params);
                 if (method === 'get') {
                     params = {
                         params,
@@ -50,7 +54,7 @@
                             EventBus.$emit('timeout');
                             break;
                         case 401:
-                            EventBus.$emit('unauthorized');
+                            if (session && authSession.isCurrent(session)) EventBus.$emit('unauthorized', session);
                             break;
                         case 500:
                             EventBus.$emit('internalerror');

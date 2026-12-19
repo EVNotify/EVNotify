@@ -11,6 +11,12 @@ describe('Live OBD debug routing', function() {
         assert.deepStrictEqual(errors, [], 'Vue runtime error');
     });
 
+    it('opens a fresh dashboard when its optional tour component is absent', async function() {
+        f = await fixture('/dashboard', { debug: false }, false);
+        assert.ok(f.find('DashboardPage'));
+        assert.deepStrictEqual(f.errors, []);
+    });
+
     it('opens the debug screen from the dashboard toolbar in debug builds', async function() {
         f = await fixture('/dashboard');
         const dashboard = f.find('DashboardPage');

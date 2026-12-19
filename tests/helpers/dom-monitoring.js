@@ -37,7 +37,7 @@ function clock() {
     };
 }
 
-module.exports = async function fixture(initialRoute, buildInfo = { debug: true }) {
+module.exports = async function fixture(initialRoute, buildInfo = { debug: true }, dashboardTourCompleted = true) {
     const dom = new JSDOM('<div id="mount"></div>', { url: 'https://evnotify.test/', runScripts: 'outside-only' });
     const window = dom.window;
     window.EVNOTIFY_BUILD = buildInfo;
@@ -77,7 +77,7 @@ module.exports = async function fixture(initialRoute, buildInfo = { debug: true 
     const storage = { getValue: (key, fallback) => {
         if (key === 'settings') return settings;
         if (key === 'debugSettings') return { backgroundMode: true };
-        if (key === 'tour_completed_dashboard') return true;
+        if (key === 'tour_completed_dashboard') return dashboardTourCompleted;
         return fallback;
     } };
     let dictionary = load('app/www/lng/en.js');

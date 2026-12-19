@@ -1031,10 +1031,11 @@
                 });
             }
             // start the tour
-            if (self.$route.meta.monitoringView === 'dashboard' && !storage.getValue('tour_completed_dashboard')) {
+            const dashboardTour = self.$tours && self.$tours['dashboard-tour'];
+            if (dashboardTour && self.$route.meta.monitoringView === 'dashboard' && !storage.getValue('tour_completed_dashboard')) {
                 // translate the tour and start afterwards
                 self.steps.forEach(step => step.content = translation.translate(step.content));
-                self.$tours['dashboard-tour'].start();
+                dashboardTour.start();
             }
         }
     }

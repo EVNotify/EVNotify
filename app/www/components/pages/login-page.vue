@@ -10,6 +10,10 @@
                 <div class="md-body-1 error-message" v-if="unexpectedError">{{ translated.UNEXPECTED_ERROR }}</div>
                 <div class="md-body-1 error-message" v-if="invalidCredentials">{{ translated.INVALID_CREDENTIALS }}</div>
             </div>
+            <div v-if="$root.recoveryResult && ($root.recoveryResult.status === 'failed' || $root.recoveryResult.status === 'running')" class="md-body-1">
+                <p>{{ recoveryMessage() }}</p>
+                <md-button class="md-raised" :disabled="$root.loading || $root.recoveryResult.status === 'running'" @click="retryRecovery()">{{ recoveryRetryLabel() }}</md-button>
+            </div>
             <form class="form v-step-3">
                 <md-field>
                     <label>AKey</label>
@@ -47,6 +51,7 @@
     import storage from './../modules/storage.vue';
     import eventBus from './../modules/event.vue';
     import native from './../modules/native.vue';
+    import authSession from '../../js/auth-session.js';
 
     export default {
         data() {
@@ -95,43 +100,56 @@
                 });
                 eventBus.$emit('settings_languageChanged');
             },
+            recoveryMessage() {
+                const german = storage.getValue('lng', translation.getLocalLng()) === 'de';
+                if (this.$root.recoveryResult.status === 'running') {
+                    return german ? 'Gespeicherte Anmeldung wird wiederhergestellt …' : 'Recovering your saved login …';
+                }
+                return german ?
+                    'Die gespeicherte Anmeldung konnte noch nicht wiederhergestellt werden. Bitte erneut versuchen.' :
+                    'Your saved login could not be recovered yet. Please try again.';
+            },
+            recoveryRetryLabel() {
+                return storage.getValue('lng', translation.getLocalLng()) === 'de' ? 'Wiederherstellung erneut versuchen' : 'Retry recovery';
+            },
+            retryRecovery() {
+                this.$root.retryLegacyRecovery();
+            },
             login() {
                 var self = this;
-
+                const akey = self.akey;
+                const session = authSession.capture();
                 http.sendRequest('POST', 'login', {
-                    akey: self.akey,
+                    akey,
                     password: self.password
                 }, true, (err, res) => {
-                    if (!err && res) {
-                        if (res.token) {
-                            // push notifications handling
-                            if (native.isCordova()) {
-                                // check if there was another token linked before
-                                if (storage.getValue('token')) native.unsubscribeFromPushTopic(storage.getValue('token'));
-                                // subscribe to own messages
-                                native.subscribeToPushTopic(res.token);
-                            }
-                            // save akey and token
-                            storage.setValue('akey', self.akey);
-                            storage.setValue('token', res.token);
-                            // retrieve and set the settings from account
-                            http.sendRequest('GET', 'settings', {
-                                akey: storage.getValue('akey'),
-                                token: storage.getValue('token')
-                            }, true, (err, res) => {
-                                if (!err && res) {
-                                    if (res.settings != null) {
-                                        storage.setValue('settings', res.settings);
-                                        storage.setValue('lng', res.settings.lng);
-                                        self.$router.push('/dashboard');
-                                    } else self.unexpectedError = true;
-                                } else self.unexpectedError = true;
-                            });
-                        } else self.unexpectedError = true;
-                    } else {
-                        // TODO check error code?
+                    if (err) {
                         self.invalidCredentials = true;
+                        return;
                     }
+                    if (!res || !res.token) {
+                        self.unexpectedError = true;
+                        return;
+                    }
+                    const oldToken = storage.getValue('token');
+                    authSession.accept(akey, res.token, () => {
+                        if (native.isCordova()) {
+                            if (oldToken) native.unsubscribeFromPushTopic(oldToken);
+                            native.subscribeToPushTopic(res.token);
+                        }
+                        const accepted = authSession.capture();
+                        http.sendRequest('GET', 'settings', {
+                            akey: storage.getValue('akey'),
+                            token: storage.getValue('token')
+                        }, true, (err, res) => {
+                            if (!authSession.isCurrent(accepted)) return;
+                            if (!err && res && res.settings != null) {
+                                authSession.saveSettings(res.settings, res.settings.lng,
+                                    () => self.$router.push('/dashboard'),
+                                    () => self.unexpectedError = true, accepted);
+                            } else self.unexpectedError = true;
+                        });
+                    }, () => self.unexpectedError = true, session);
                 });
             }
         },
@@ -139,7 +157,24 @@
             var self = this;
 
             // determine if we are already logged in - if so, skip login page
-            if (storage.getValue('token') && storage.getValue('akey')) {
+            if (storage.getValue('token') && storage.getValue('akey') && !authSession.isRejected()) {
+                const savedSettings = storage.getValue('settings');
+                if (!savedSettings || typeof savedSettings !== 'object') {
+                    // A process can die after the native credential checkpoint
+                    // but before the settings request completes. Finish that
+                    // request before mounting a dashboard that needs a car.
+                    self.translated = translation.translatePage();
+                    const session = authSession.capture();
+                    http.sendRequest('GET', 'settings', { akey: session.akey, token: session.token }, true, (err, res) => {
+                        if (!authSession.isCurrent(session)) return;
+                        if (!err && res && res.settings != null) {
+                            authSession.saveSettings(res.settings, res.settings.lng,
+                                () => self.$router.push('/dashboard'),
+                                () => self.unexpectedError = true, session);
+                        } else self.unexpectedError = true;
+                    });
+                    return;
+                }
                 // enable user tracking
                 if (typeof Rollbar !== 'undefined') {
                     Rollbar.configure({

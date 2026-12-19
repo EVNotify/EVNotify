@@ -1,6 +1,6 @@
 {
   "name": "com.evnotify.app",
-  "version": "2.8.0",
+  "version": "2.8.2",
   "displayName": "EVNotify",
   "cordova": {
     "platforms": [
@@ -69,7 +69,8 @@
       },
       "cordova-plugin-background-mode": {},
       "cordova-plugin-device": "",
-      "cordova-plugin-dialogs": {}
+      "cordova-plugin-dialogs": {},
+      "cordova-plugin-legacy-storage": {}
     }
   },
   "dependencies": {
@@ -90,6 +91,7 @@
     "cordova-plugin-geolocation": "^5.0.0",
     "cordova-plugin-insomnia": "git+https://github.com/EddyVerbruggen/Insomnia-PhoneGap-Plugin.git",
     "cordova-plugin-local-notification": "^1.2.3",
+    "cordova-plugin-legacy-storage": "file:local-plugins/cordova-plugin-legacy-storage",
     "mocha": "^5.0.0",
     "moment": "^2.24.0",
     "rollup": "^1.32.1",
