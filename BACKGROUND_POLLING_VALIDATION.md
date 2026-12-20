@@ -1,8 +1,8 @@
 # Android background polling lifecycle — 2026-12-04
 
-Implementation and device timer/bridge checks are complete. The user's original
-OBD polling stop has **not** been reproduced or conclusively resolved with a
-connected car/dongle: neither was available for these tests.
+The December 4 run completed the timer and Bluetooth bridge checks without a
+connected car or dongle. Users later verified real-car Bluetooth and background
+polling. [EVNotify 2.8.3 release validation](BUILD.md#evnotify-283-release-validation)
 
 ## Implementation
 
@@ -89,18 +89,18 @@ Local traces and phase summaries are under
 `/tmp/evnotify-background-final-tests.json` and
 `/tmp/evnotify-background-final-release.log`.
 
-## Remaining real-car acceptance check
+## Real-car regression procedure
 
 Connect the configured OBD dongle with Bluetooth monitoring and background mode
 enabled. Confirm fresh requests **and responses** while another app is open,
 then while locked, including a lock after already switching apps. Check a longer
 locked interval, unlock/resume, a Bluetooth disconnect/reconnect, and stopping
-monitoring. Confirm telemetry/upload timestamps continue and no duplicate
-polling starts after repeated transitions. Preserve this distinction when
-describing the branch as ready: successful service or timer probes alone cannot
-establish that real OBD polling works.
+monitoring. Confirm telemetry and upload timestamps continue and that repeated
+transitions leave a single polling loop.
 
-The ordinary signed release is
+## 2.5.4 local release
+
+The ordinary signed release from this run was
 `app/platforms/android/app/build/outputs/apk/release/EVNotify-2.5.4-local-release.apk`.
 It uses the previously approved local Android signing key, rather than a store
 distribution key. Installation uses `adb install -r` to preserve app data.

@@ -1,6 +1,6 @@
 # Bluetooth cleanup repair
 
-Status: implemented and locally verified on 2026-12-04. Automated tests, Android release build, and the available phone acceptance checks passed. Real-car reconnection/standby and screen-locked polling remain unverified.
+Implemented and locally verified on 2026-12-04. Automated tests, the Android release build, and the available phone checks passed. Users later verified the real-car Bluetooth and background polling checks. [EVNotify 2.8.3 release validation](BUILD.md#evnotify-283-release-validation)
 
 ## Problem and goal
 
@@ -48,7 +48,7 @@ Cover:
 
 Run the full existing regression suite, including polling recovery, dashboard/background lifecycle, and debug routing tests. Prepare Android twice and confirm both generated native files retain the repair. Compile the complete Android project to catch issues beyond the native unit harness.
 
-## Build and device acceptance
+## 2.5.3 build and device acceptance procedure
 
 Use the toolchain documented in `BUILD.md`. From `app`, rebuild JavaScript, prepare Android, and generate a release APK:
 
@@ -67,7 +67,7 @@ npm run build:android:release -- -- --packageType=apk
 - Inspect logs from a fresh test interval for `PluginManager` exceptions, `BluetoothSerial` null dereferences, and fatal app crashes. Historical log entries must not be mistaken for failures of the new build.
 - Confirm the Settings footer still displays the intended version. Report unavailable real-car or screen-lock tests explicitly.
 
-## Defaults and completion criteria
+## Original defaults and completion criteria
 
 - Preserve all existing uncommitted changes. Do not reset the branch or remove previous fixes.
 - Keep version 2.5.3 and Android version code 205030 for this source repair. A subsequent version bump, production signing, or publishing is a separate task.
@@ -84,5 +84,5 @@ npm run build:android:release -- -- --packageType=apk
 - Installed the final locally signed release on the Moto g56 5G without uninstalling or clearing data. The installed APK's hash matched the final build exactly.
 - Exercised three dashboard/Settings cycles, debug navigation, and background/resume. The foreground service stayed active in the debug view and while backgrounded, and stopped when leaving monitoring for Settings.
 - Fresh logs for the final build contained zero plugin exceptions, null dereferences, invalid-notification errors, uncaught/JavaScript errors, or fatal crashes during those checks. The Settings footer was visually confirmed as `v.2.5.3`.
-- Real OBD adapter reconnect/standby/wakeup and screen-locked polling were not exercised. Native subscription behavior is covered by the JVM harness; those hardware flows still need a real-car test.
+- This local run covered native subscription behavior in the JVM harness. Real OBD adapter reconnection, standby/wakeup, and screen-locked polling were outside its scope.
 - Local artifact: `app/platforms/android/app/build/outputs/apk/release/EVNotify-2.5.3-local-release-bluetooth-cleanup.apk`.

@@ -1,6 +1,6 @@
 RESTURL = 'https://app.evnotify.de/', /* you can replace this with your custom EVNotify backend url if exists */
 DEBUG = false,
-VERSION = '2.8.2';
+VERSION = '2.8.3';
 MAPBOX_TOKEN = ''; /* Mapbox public access token (pk.) for log and station maps */
 SOC_CMD = {
     IONIQ: '2105',  /* for compatibility to old versions only! */

@@ -34,12 +34,12 @@ With EVNotify you can just check the state of charge remotely - or simply gets n
 - more features and supported cars will be added soon
 
 ### Prerequisites
-To use EVNotify you need to download the Android Application linked above. The app must be installed on an Android device with Android version greater than Android 4.1 (Android 5 or greater recommended). The android device must have a Bluetooth connection and optionally an internet connection. The app also runs on Android TV Sticks.
+Download the Android app linked above. The current build requires Android 7.0 (API 24) or newer and Bluetooth for vehicle monitoring. Account and remote features require an internet connection. The app also runs on Android TV sticks.
 EVNotify communicates over the OBD2 interface of the car, so a Bluetooth capable OBD2-dongle is required. For supported OBD2 dongle please have a look at the wiki.
 
 ### Contributing
 Feel free to help and to contribute to this repository. Even if you can't code, feel free to create issues if you have discovered a bug or a strange behavior. If you want to commit code, please create a pull request for it in a separate branch (dev or a feature-branch, not master!).
-If you are a developer and want to contribute, have a look at the CONTRIBUTING.md file.
+See the [contributor guide](CONTRIBUTING.md) to set up a development build.
 
 ### How it works
 EVNotify interacts with the electric vehicle over a Bluetooth-capable OBD2-Dongle. The device interacting with the Dongle, must be an Android device and has to support Bluetooth.

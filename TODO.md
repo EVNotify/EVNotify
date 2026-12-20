@@ -1,31 +1,14 @@
 # TODO
 
-## Required before Play Store release
+## Build maintenance
 
-- Replace `app/google-services.json` placeholder content with the real Firebase Android config for `com.evnotify.app`.
-- Add a real Web Client ID to Firebase config so `cordova-plugin-firebasex` stops warning about missing `client_type: 3`.
-- Replace `GOOGLE_API_KEY_FOR_ANDROID` placeholder in:
-  - `app/config.xml`
-  - `app/package.json`
-- Decide on release signing flow and add the required signing properties or keystore-based process for production releases.
-- Run a real Android device sanity test on Android 14/15:
-  - login
-  - Bluetooth connection
-  - background mode
-  - local notifications
-  - push subscription/unsubscription
-  - charging/station navigation flows
+- Review Gradle deprecation warnings in `app/platforms/android/build/reports/problems/problems-report.html` after an Android build.
+- Review which `cordova-plugin-firebasex` variables need explicit values in `app/package.json`.
+- Decide whether to include Crashlytics in every release. It adds native libraries to the Android artifacts.
 
-## Build/tooling cleanup
+## App improvements
 
-- Decide whether to install Gradle system-wide or commit/document a stable local Gradle bootstrap flow.
-- Consider pinning or trimming `cordova-plugin-firebasex` variables if you want a smaller, less noisy `package.json`.
-- Review deprecated Gradle warnings from `app/platforms/android/build/reports/problems/problems-report.html`.
-- Verify whether Crashlytics is desired for all release builds, since it brings native libraries into the APK/AAB.
-
-## Final validation
-
-- Build final release AAB and verify it still succeeds after real Firebase/API key/signing config is added.
-- Re-run APK alignment check for 16 KB support:
-  - `zipalign -c -P 16 -v 4 <release-apk>`
-- Upload the release artifact to Play Console internal testing before production rollout.
+- Retry failed telemetry uploads when connectivity returns and show users when standby fails. See the [dashboard](app/www/components/pages/dashboard-page.vue).
+- Improve empty and invalid OBD response detection and complete charging and charge-port decoding for affected [vehicles](app/www/components/cars/).
+- Handle log and station request failures, location lookup failures, and photo-loading errors. Review the duplicate map initialization in [log details](app/www/components/pages/log-page.vue) and the error handling in the [station list](app/www/components/pages/stations-page.vue) and [station details](app/www/components/pages/station-page.vue).
+- Decide whether to implement the password recovery flow referenced on the [login page](app/www/components/pages/login-page.vue).

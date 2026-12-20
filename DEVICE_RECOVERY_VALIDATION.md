@@ -2,6 +2,8 @@
 
 Validated on 2026-12-19 using a Motorola Moto G56 5G, Android 16 (API 36), and Android System WebView 158.0.8127.92.
 
+Users later verified legacy-account upgrades. The sections below document the December 19 test run. [EVNotify 2.8.3 release validation](BUILD.md#evnotify-283-release-validation)
+
 ## Test setup
 
 The phone's Google Play installation was EVNotify 2.8.0, version code 208000, with no legacy account. Tests used a separate disposable package, `com.evnotify.app.recoverytest`, built from the recovery implementation. Firebase was excluded and API requests were replaced with a synthetic server; no real accounts or production API requests were used.
@@ -48,4 +50,4 @@ The disposable app and its synthetic data were removed. The original Google Play
 
 Local execution evidence and test drivers are retained temporarily in `/tmp/evnotify-recovery-device-qfmq0sdi/`, including `results.json`, `release-validation.json`, and the final dashboard screenshot.
 
-This run does not cover Android API 24, an actual archived pre-2.5 installation, a Play-delivered signed upgrade, the live account backend, or vehicle/Bluetooth operation. Recovery still requires surviving legacy data and cannot recreate data deleted by uninstalling or clearing app storage.
+Android API 24, an actual archived pre-2.5 installation, a Play-delivered signed upgrade, the live account backend, and vehicle/Bluetooth operation were outside the scope of the December 19 run. Recovery still requires surviving legacy data and cannot recreate data deleted by uninstalling or clearing app storage.
