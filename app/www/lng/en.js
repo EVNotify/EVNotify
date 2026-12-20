@@ -80,6 +80,8 @@ export default {
     ENGLISH: 'English',
     SPANISH: 'Spanish',
     AMPERA_E: 'Opel Ampera E',
+    CORSA_E: 'Opel Corsa-e',
+    CORSA_E_SUPPORT: 'Experimental support for battery charge level. The ignition may need to be on, even while charging.',
     BOLT_EV: 'Chevrolet Bolt',
     IONIQ_BEV: 'Hyundai IONIQ Electric',
     IONIQ_HEV: 'Hyundai IONIQ Hybrid',

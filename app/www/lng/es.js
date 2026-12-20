@@ -80,6 +80,8 @@ export default {
     ENGLISH: 'Inglés',
     SPANISH: 'Españo',
     AMPERA_E: 'Opel Ampera E',
+    CORSA_E: 'Opel Corsa-e',
+    CORSA_E_SUPPORT: 'Compatibilidad experimental con el nivel de carga de la batería. Puede ser necesario encender el contacto, incluso durante la carga.',
     BOLT_EV: 'Chevrolet Bolt',
     IONIQ_BEV: 'Hyundai IONIQ Electric',
     IONIQ_HEV: 'Hyundai IONIQ Hybrid',

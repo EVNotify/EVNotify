@@ -9,18 +9,18 @@
                 <v-card>
                     <v-card-title primary-title>
                     <div class="upper-part">
-                        <div class="progress-cycle-container left">
+                        <div class="progress-cycle-container left" :class="{ 'soc-only': socOnly }">
                         <v-progress-circular :rotate="-90" :size="100" :width="15"
-                            :value="(obd2Data.SOC_DISPLAY || obd2Data.SOC_BMS) || 0" :color="cycleColor">
+                            :value="displayedSoc || 0" :color="cycleColor">
                             <div class="progress-cycle-text-container">
-                            <p>{{ (obd2Data.SOC_DISPLAY || obd2Data.SOC_BMS) || 0 }} %</p>
-                            <v-icon color="primary" v-if="obd2Data.CHARGING">flash_on</v-icon>
+                            <p>{{ socOnly && displayedSoc == null ? '—' : (displayedSoc || 0) + ' %' }}</p>
+                            <v-icon color="primary" v-if="!socOnly && obd2Data.CHARGING">flash_on</v-icon>
                             </div>
                         </v-progress-circular>
-                        <p class="caption progress-cycle-text" v-if="obd2Data.SOC_DISPLAY">{{ translated.SOC_DISPLAY }}</p>
+                        <p class="caption progress-cycle-text" v-if="socOnly || obd2Data.SOC_DISPLAY">{{ translated.SOC_DISPLAY }}</p>
                         <p class="caption progress-cycle-text" v-else>{{ translated.SOC_BMS }}</p>
                         </div>
-                        <div class="progress-cycle-container right">
+                        <div class="progress-cycle-container right" v-if="!socOnly">
                         <v-list>
                             <v-list-tile>
                             <v-list-tile-action>
@@ -62,7 +62,7 @@
                         {{ dataOutdatedMessage }}<br>
                         <small>{{ dataOutdatedMessageTimestamp }}</small>
                     </v-alert>
-                    <div class="bottom-part">
+                    <div class="bottom-part" v-if="!socOnly">
                         <v-list two-line>
                         <v-subheader>{{ translated.CONNECTION }}</v-subheader>
                         <v-list-tile>
@@ -235,6 +235,8 @@
             </v-layout>
         </div>
         <AMPERAE ref="AMPERA_E"></AMPERAE>
+
+        <CORSAE ref="CORSA_E"></CORSAE>
         <BOLTEV ref="BOLT_EV"></BOLTEV>
         <IONIQBEV ref="IONIQ_BEV"></IONIQBEV>
         <IONIQHEV ref="IONIQ_HEV"></IONIQHEV>
@@ -269,6 +271,7 @@
     import bottomBar from './../container/bottom-bar.vue';
     import obdDebug from './../../js/obd-debug.js';
     import AMPERAE from './../cars/AMPERA_E.vue';
+    import CORSAE from './../cars/CORSA_E.vue';
     import BOLTEV from './../cars/BOLT_EV.vue';
     import IONIQBEV from './../cars/IONIQ_BEV.vue';
     import IONIQHEV from './../cars/IONIQ_HEV.vue';
@@ -308,9 +311,10 @@
                 chargingStarted: 0,
                 chargingStartSOC: 0,
                 lastResponse: 0,
+                lastCorsaSocUpload: 0,
                 obd2ErrorCount: 0,
                 consumption: 0,
-                supportedCars: ['IONIQ_BEV', 'IONIQ_HEV', 'IONIQ_PHEV', 'IONIQ_FL_EV', 'IONIQ_5', 'SOUL_EV', 'E_SOUL', 'AMPERA_E', 'BOLT_EV', 'KONA_EV', 'ZOE_Q210', 'ZOE_ZE50', 'NIRO_EV', 'ID_3', 'ID_4', 'ENYAQ_IV80', 'E_GOLF', 'E_UP'],
+                supportedCars: ['IONIQ_BEV', 'IONIQ_HEV', 'IONIQ_PHEV', 'IONIQ_FL_EV', 'IONIQ_5', 'SOUL_EV', 'E_SOUL', 'AMPERA_E', 'CORSA_E', 'BOLT_EV', 'KONA_EV', 'ZOE_Q210', 'ZOE_ZE50', 'NIRO_EV', 'ID_3', 'ID_4', 'ENYAQ_IV80', 'E_GOLF', 'E_UP'],
                 initialized: false,
                 translated: {},
                 isWaitingForEnable: false,
@@ -351,8 +355,14 @@
             'communicationEstablished': 'communicationMessage'
         },
         computed: {
+            socOnly() {
+                return this.car === 'CORSA_E';
+            },
+            displayedSoc() {
+                return this.socOnly ? this.obd2Data.SOC_DISPLAY : this.obd2Data.SOC_DISPLAY || this.obd2Data.SOC_BMS;
+            },
             cycleColor() {
-                const soc = this.obd2Data.SOC_DISPLAY || this.obd2Data.SOC_BMS;
+                const soc = this.displayedSoc;
 
                 if (soc < 15) return 'red';
                 else if (soc < 30) return 'orange';
@@ -510,6 +520,7 @@
             },
             pushData(callback) {
                 var self = this;
+                const lastResponse = self.lastResponse;
                 var extendedFieldMap = {
                     SOH: 'soh',
                     CHARGING: 'charging',
@@ -542,10 +553,11 @@
                     akey: storage.getValue('akey'),
                     token: storage.getValue('token'),
                     display: self.obd2Data.SOC_DISPLAY,
-                    bms: self.obd2Data.SOC_BMS
+                    bms: self.socOnly ? undefined : self.obd2Data.SOC_BMS
                 }, false, err => {
                     self.syncEventEmitter(err, 'upload');
-                    if (!err) {
+                    if (!err && self.socOnly) self.lastCorsaSocUpload = Math.max(self.lastCorsaSocUpload, lastResponse);
+                    if (!err && !self.socOnly) {
                         http.sendRequest('POST', 'extended', extendedPayload, false, err => {
                             self.syncEventEmitter(err, 'upload');
                             if (typeof callback === 'function') callback(err);
@@ -555,18 +567,30 @@
             },
             pullData() {
                 var self = this;
+                const lastResponse = self.lastResponse;
 
                 // get soc data
                 http.sendRequest('GET', 'soc', {
                     akey: storage.getValue('akey'),
                     token: storage.getValue('token')
                 }, false, (err, res) => {
-                    var baseData = self.$refs[self.car].getBaseData();
-
                     self.syncEventEmitter(err, 'download');
 
                     if (err || !res) return;
+                    if (self.socOnly) {
+                        if (self.lastResponse !== lastResponse || !res.last_soc || res.last_soc < self.timestamp ||
+                            res.soc_display == null) return;
+                        const soc = Number(res.soc_display);
+                        if (!Number.isFinite(soc) || soc < 0 || soc > 100) return;
+
+                        Vue.set(self.obd2Data, 'SOC_DISPLAY', soc.toFixed(2));
+                        self.timestamp = res.last_soc;
+                        self.updateTimestamp();
+                        self.updateNotification(self.obd2Data.SOC_DISPLAY);
+                        return;
+                    }
                     // extend with base data
+                    var baseData = self.$refs[self.car].getBaseData();
                     Object.keys(baseData).forEach(key => Vue.set(self.obd2Data, key, baseData[key]));
                     // update soc info
                     Vue.set(self.obd2Data, 'SOC_DISPLAY', res.soc_display);
@@ -621,10 +645,13 @@
                     self.bluetoothInterval = setInterval(() => {
                         var proceed = () => {
                             // wait, until currenct connect process finished
-                            if (self.isWaitingForConnect) return;
+                            if (session !== self.watchSession || self.syncMode === 'download' || self.isWaitingForConnect) return;
                             self.isWaitingForConnect = true;
                             bluetoothSerial.isConnected(connected => {
-                                self.isWaitingForConnect = self.showedBluetoothError = false;
+                                if (session !== self.watchSession) return;
+                                self.isWaitingForConnect = false;
+                                if (self.syncMode === 'download') return;
+                                self.showedBluetoothError = false;
                                 // run init process if not already running
                                 if (!self.initialized) {
                                     self.initialized = true;
@@ -632,10 +659,18 @@
                                 }
                                 eventBus.$emit('bluetoothChanged', 'connected');
                             }, disconnected => {
+                                if (session !== self.watchSession) return;
+                                if (self.syncMode === 'download') {
+                                    self.isWaitingForConnect = false;
+                                    return;
+                                }
                                 bluetoothSerial.connect(self.device, connected => {
-                                    self.isWaitingForConnect = self.showedBluetoothError = false;
+                                    if (session !== self.watchSession) return;
+                                    self.isWaitingForConnect = false;
+                                    if (self.syncMode === 'download') return;
+                                    self.showedBluetoothError = false;
                                     // reset all obd2data again to prevent wrong notifications and data
-                                    Object.keys(self.obd2Data).forEach(key => Vue.set(self.obd2Data, key, null));
+                                    if (!self.socOnly) Object.keys(self.obd2Data).forEach(key => Vue.set(self.obd2Data, key, null));
                                     // force re-init (neccessary for re-connect?)
                                     self.communicationEstablished = self.initialized = false;
                                     // run init process if not already running
@@ -645,13 +680,16 @@
                                     }
                                     eventBus.$emit('bluetoothChanged', 'connected');
                                 }, err => {
+                                    if (session !== self.watchSession) return;
+                                    self.isWaitingForConnect = false;
+                                    if (self.syncMode === 'download') return;
                                     if (self.syncMode === 'upload' || (!self.communicationEstablished && !self.showedBluetoothError)) {
                                         self.showedBluetoothError = true;
                                         self.$refs.snackbar.setMessage('BLUETOOTH_CONNECT_ERROR', (self.syncMode === 'upload'), 'error');
                                     } else if (self.initialized) {
                                         self.$refs.snackbar.setMessage('BLUETOOTH_CONNECT_ERROR', false, 'error');
                                     }
-                                    self.initialized = self.isWaitingForConnect = false;
+                                    self.initialized = false;
                                     eventBus.$emit('bluetoothChanged', 'disabled');
                                 });
                             });
@@ -688,7 +726,12 @@
                         } else {
                             // check if connected or not to determine if we need to push or pull soc
                             bluetoothSerial.isConnected(connected => {
-                                if (self.communicationEstablished && (self.obd2Data.SOC_DISPLAY || self.obd2Data.SOC_BMS)) {
+                                if (session !== self.watchSession || self.syncMode === 'download') return;
+                                const canUploadSoc = self.socOnly
+                                    ? self.obd2ErrorCount === 0 && self.lastResponse > self.lastCorsaSocUpload &&
+                                        self.lastResponse + 5 >= Math.floor(Date.now() / 1000)
+                                    : self.obd2Data.SOC_DISPLAY || self.obd2Data.SOC_BMS;
+                                if (self.communicationEstablished && canUploadSoc) {
                                     // push soc
                                     self.pushData();
                                 }
@@ -710,7 +753,7 @@
                         var soc = self.obd2Data.SOC_DISPLAY || self.obd2Data.SOC_BMS;
 
                         // validate if there was at least one successful response and charging started earlier
-                        if (self.lastResponse && self.chargingStarted && soc && !self.errorNotificationSent) {
+                        if (!self.socOnly && self.lastResponse && self.chargingStarted && soc && !self.errorNotificationSent) {
                             if (parseInt(new Date().getTime() / 1000) > self.lastResponse + 300) {
                                 // no response.. check if still connected and not charging normally ended
                                 bluetoothSerial.isConnected(connected => {
@@ -737,6 +780,7 @@
 
                     // Watch lastResponse to force standy mode on no valid data after a specific time
                     self.standbyWatcher = setInterval(() => {
+                        if (self.syncMode === 'download') return;
                         if (typeof bluetoothSerial !== 'undefined' && ((self.lastResponse && parseInt(new Date().getTime() / 1000) > self.lastResponse + 600) || self.obd2ErrorCount >= 42)) {
                             // no valid response in 10 minutes detected, force standby
                             self.clear();
@@ -752,10 +796,8 @@
                             native.setBluetoothMonitoringActive(false);
                             self.$emit('syncModeChanged', type);
                             // reset all keys
-                            for (var key in self.obd2Data) {
-                                if (self.obd2Data.hasOwnProperty(key)) {
-                                    Vue.set(self.obd2Data, key, 0);
-                                }
+                            if (!self.socOnly) {
+                                Object.keys(self.obd2Data).forEach(key => Vue.set(self.obd2Data, key, 0));
                             }
                             if (self.syncMode === 'download') {
                                 var car = self.$refs[self.car];
@@ -855,6 +897,9 @@
             },
             clear() {
                 this.watchSession++;
+                this.isWaitingForConnect = false;
+                const car = this.$refs[this.car];
+                if (this.socOnly && car) car.stopPolling();
                 native.setBluetoothMonitoringActive(false);
                 clearInterval(this.bluetoothInterval);
                 clearInterval(this.syncInterval);
@@ -909,6 +954,7 @@
             snackbar,
             toolbar,
             AMPERAE,
+            CORSAE,
             BOLTEV,
             IONIQBEV,
             IONIQHEV,
@@ -973,6 +1019,20 @@
             // listen to obd2Data (we can not use once here)
             eventBus.$off('obd2Data');
             eventBus.$on('obd2Data', function (data) {
+                if (self.socOnly) {
+                    if (self.syncMode === 'download') return;
+                    if (data.SOC_DISPLAY == null) {
+                        self.obd2ErrorCount++;
+                        return;
+                    }
+                    Vue.set(self.obd2Data, 'SOC_DISPLAY', data.SOC_DISPLAY);
+                    self.obd2ErrorCount = 0;
+                    self.timestamp = self.lastResponse = Math.floor(Date.now() / 1000);
+                    self.updateTimestamp();
+                    self.updateNotification(data.SOC_DISPLAY);
+                    self.communicationEstablished = true;
+                    return;
+                }
                 // update / extend local obd2 data - use Vue.set due to reactivity
                 Object.keys(data).forEach(key => Vue.set(self.obd2Data, key, data[key]));
                 var soc = self.obd2Data.SOC_DISPLAY || self.obd2Data.SOC_BMS;
@@ -1002,6 +1062,7 @@
             });
             eventBus.$off('obd2Error');
             eventBus.$on('obd2Error', function (error) {
+                if (self.socOnly) self.obd2ErrorCount++;
                 self.$refs.snackbar.setMessage('OBD2_ERROR', false, 'warning');
                 // disconnect from obd2 device - this seems to probably solve the issue when buffer is full (to force full re-init)
                 bluetoothSerial.disconnect(() => {
@@ -1013,6 +1074,10 @@
             eventBus.$on('wakeup', () => {
                 self.$refs.snackbar.setMessage('STANDBY_MODE_DEACTIVATED', false, 'success');
                 self.communicationEstablished = self.initialized = false;
+                if (self.socOnly) {
+                    self.lastResponse = 0;
+                    self.obd2ErrorCount = 0;
+                }
                 self.startWatch();
             });
         },
@@ -1072,6 +1137,10 @@
 .progress-cycle-container.left {
     padding-top: 16px;
     float: left;
+}
+
+.progress-cycle-container.left.soc-only {
+    width: 100%;
 }
 
 .progress-cycle-container.right {

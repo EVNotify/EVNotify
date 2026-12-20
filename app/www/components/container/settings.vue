@@ -29,6 +29,7 @@
                     <md-option value="SOUL_EV">{{ translated.SOUL_EV }}</md-option>
                     <md-option value="E_SOUL">{{ translated.E_SOUL }}</md-option>
                     <md-option value="AMPERA_E">{{ translated.AMPERA_E }}</md-option>
+                    <md-option value="CORSA_E">{{ translated.CORSA_E }}</md-option>
                     <md-option value="BOLT_EV">{{ translated.BOLT_EV }}</md-option>
                     <md-option value="KONA_EV">{{ translated.KONA_EV }}</md-option>
                     <md-option value="ZOE_Q210">{{ translated.ZOE_Q210 }}</md-option>
@@ -155,6 +156,9 @@
             showCarMessage() {
                 if (!this.settings.car) return this.carMessage = '';
                 switch (this.settings.car) {
+                    case 'CORSA_E':
+                        this.carMessage = translation.translate('CORSA_E_SUPPORT');
+                        break;
                     case 'IONIQ_HEV':
                     case 'IONIQ_PHEV':
                     case 'ZOE_Q210':
