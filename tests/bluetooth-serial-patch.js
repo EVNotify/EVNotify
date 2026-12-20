@@ -4,12 +4,13 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const hook = require('../app/scripts/patch-bluetooth-serial');
+const { xmlHelpers } = require('../app/node_modules/cordova-common');
 const nativeHarness = require('./helpers/native-bluetooth');
 const sourceRoot = path.resolve(__dirname, '../app/node_modules/cordova-plugin-bluetooth-serial/src/android/com/megster/cordova');
 const serialSource = fs.readFileSync(path.join(sourceRoot, 'BluetoothSerial.java'), 'utf8');
 const serviceSource = fs.readFileSync(path.join(sourceRoot, 'BluetoothSerialService.java'), 'utf8');
 
-describe('Bluetooth serial native cleanup patch', function() {
+describe('Bluetooth serial prepare hook', function() {
     it('patches pristine serial sources idempotently', function() {
         const patched = hook.patchBluetoothSerial(serialSource);
         assert.notStrictEqual(patched, serialSource);
@@ -48,6 +49,9 @@ describe('Bluetooth serial native cleanup patch', function() {
                     }
                 }
                 const context = { opts: { platforms: ['android'], projectRoot: root } };
+                const manifestFile = path.join(root, 'platforms/android/app/src/main/AndroidManifest.xml');
+                fs.writeFileSync(manifestFile, '<manifest xmlns:android="http://schemas.android.com/apk/res/android">' +
+                    '<uses-permission android:name="android.permission.BLUETOOTH" /></manifest>');
                 if (corrupt) {
                     fs.writeFileSync(files[3], 'incompatible source');
                     assert.throws(() => hook(context), /expected block not found/);
@@ -63,6 +67,45 @@ describe('Bluetooth serial native cleanup patch', function() {
                     hook({ opts: { platforms: ['browser'], projectRoot: root } });
                     assert.deepStrictEqual(files.map(file => fs.readFileSync(file, 'utf8')), first);
                 }
+            } finally { fs.rmSync(root, { recursive: true, force: true }); }
+        });
+    }
+
+    for (const maxSdk of [undefined, '30']) {
+        it(`normalizes the legacy Bluetooth permission from an ${maxSdk ? 'API 30' : 'uncapped'} plugin manifest`, function() {
+            const root = fs.mkdtempSync(path.join(os.tmpdir(), 'evnotify-bluetooth-manifest-'));
+            try {
+                for (const base of ['plugins/cordova-plugin-bluetooth-serial/src/android/com/megster/cordova',
+                    'platforms/android/app/src/main/java/com/megster/cordova']) {
+                    fs.mkdirSync(path.join(root, base), { recursive: true });
+                    fs.writeFileSync(path.join(root, base, 'BluetoothSerial.java'), serialSource);
+                    fs.writeFileSync(path.join(root, base, 'BluetoothSerialService.java'), serviceSource);
+                }
+                const file = path.join(root, 'platforms/android/app/src/main/AndroidManifest.xml');
+                const legacyAttributes = maxSdk ? ` android:maxSdkVersion="${maxSdk}"` : '';
+                fs.writeFileSync(file, `<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                    <uses-permission android:name="android.permission.BLUETOOTH"${legacyAttributes} />
+                    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+                    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+                    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
+                </manifest>`);
+                const context = { opts: { platforms: ['android'], projectRoot: root } };
+                const original = xmlHelpers.parseElementtreeSync(file);
+                hook(context);
+                const prepared = xmlHelpers.parseElementtreeSync(file);
+                assert.deepStrictEqual(prepared.findall('uses-permission').map(permission => permission.attrib), [
+                    { 'android:name': 'android.permission.BLUETOOTH', 'android:maxSdkVersion': '32' },
+                    { 'android:name': 'android.permission.BLUETOOTH_ADMIN', 'android:maxSdkVersion': '30' },
+                    { 'android:name': 'android.permission.BLUETOOTH_CONNECT' },
+                    { 'android:name': 'android.permission.BLUETOOTH_SCAN', 'android:usesPermissionFlags': 'neverForLocation' }
+                ]);
+
+                const first = fs.readFileSync(file, 'utf8');
+                xmlHelpers.graftXML(prepared, original.findall('uses-permission'), '/manifest');
+                assert.strictEqual(prepared.findall('uses-permission').length, 5);
+                fs.writeFileSync(file, prepared.write({ indent: 4 }) + '\n');
+                hook(context);
+                assert.strictEqual(fs.readFileSync(file, 'utf8'), first);
             } finally { fs.rmSync(root, { recursive: true, force: true }); }
         });
     }
@@ -96,6 +139,29 @@ describe('Patched Java subscription behavior', function() {
             const run = spawnSync('java', ['-cp', root, 'BluetoothCleanupHarness', scenario], { encoding: 'utf8', timeout: 12000 });
             assert.strictEqual(run.status, 0, run.error || run.stderr);
             assert.ok(run.stdout.includes('PASS ' + scenario));
+        });
+    }
+});
+
+describe('Patched Java socket connection', function() {
+    this.timeout(15000);
+    let root;
+    before(function() {
+        root = fs.mkdtempSync(path.join(os.tmpdir(), 'evnotify-bluetooth-connect-'));
+        const file = path.join(root, 'BluetoothConnectHarness.java');
+        fs.writeFileSync(file, nativeHarness.connection(hook.patchBluetoothSerial(serialSource), hook.patchBluetoothSerialService(serviceSource)));
+        const compile = spawnSync('javac', ['-d', root, file], { encoding: 'utf8', timeout: 12000 });
+        assert.strictEqual(compile.status, 0, compile.error || compile.stderr);
+    });
+    after(function() { if (root) fs.rmSync(root, { recursive: true, force: true }); });
+
+    for (const [scenario, description] of [
+        ['denied', 'reports a socket permission denial and clears the pending connection'],
+        ['fallback', 'still tries the RFCOMM fallback after a socket I/O error']
+    ]) {
+        it(description, function() {
+            const run = spawnSync('java', ['-cp', root, 'BluetoothConnectHarness', scenario], { encoding: 'utf8', timeout: 12000 });
+            assert.strictEqual(run.status, 0, run.error || run.stderr);
         });
     }
 });

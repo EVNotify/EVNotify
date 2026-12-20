@@ -221,9 +221,17 @@ const formattedDelivery = `    private void sendDataToSubscriber() {
     }`;
 
 function patchBluetoothSerialService(source) {
-  if (source.includes(replacement)) return source;
-  if (source.includes(previousReplacement)) return source.replace(previousReplacement, replacement);
-  return replaceRequired(source, original, replacement);
+  if (source.includes(previousReplacement)) source = source.replace(previousReplacement, replacement);
+  source = replaceRequired(source, original, replacement);
+  const connectSocket = `                mmSocket.connect();
+                Log.i(TAG,"Connected");`;
+  return replaceRequired(source, `${connectSocket}
+            } catch (IOException e) {`, `${connectSocket}
+            } catch (SecurityException e) {
+                Log.e(TAG, "Bluetooth socket connection denied.", e);
+                connectionFailed();
+                return;
+            } catch (IOException e) {`);
 }
 
 function patchBluetoothSerial(source) {
@@ -308,13 +316,30 @@ function hook(context) {
         throw new Error('patch-bluetooth-serial: missing Android plugin file ' + target + '. Restore the plugin and prepare again.');
       }
       const source = fs.readFileSync(target, 'utf8');
-      files.push({ target, source, patched: transform(source) });
+      const patched = transform(source);
+      if (source !== patched) files.push({ target, patched });
     }
   }
-  // Validate every target before changing any installed/generated file.
-  for (const file of files) {
-    if (file.source !== file.patched) fs.writeFileSync(file.target, file.patched);
+
+  const manifestFile = path.join(root, 'platforms/android/app/src/main/AndroidManifest.xml');
+  const manifest = require('cordova-common').xmlHelpers.parseElementtreeSync(manifestFile);
+  const [legacyBluetooth, ...duplicates] = manifest.findall('uses-permission').filter(permission =>
+    permission.get('android:name') === 'android.permission.BLUETOOTH');
+  if (!legacyBluetooth) throw new Error('patch-bluetooth-serial: legacy BLUETOOTH permission missing from AndroidManifest.xml. Restore the plugin.');
+
+  // MIUI on Android 12 checks this legacy permission when connecting an RFCOMM socket (issue #323).
+  // Cordova can reinsert the plugin's original declaration on each prepare.
+  if (duplicates.length || legacyBluetooth.get('android:maxSdkVersion') !== '32') {
+    for (const duplicate of duplicates) {
+      for (const [name, value] of Object.entries(duplicate.attrib)) legacyBluetooth.set(name, value);
+      manifest.getroot().remove(duplicate);
+    }
+    legacyBluetooth.set('android:maxSdkVersion', '32');
+    files.push({ target: manifestFile, patched: manifest.write({ indent: 4 }) + '\n' });
   }
+
+  // Validate every target before changing any installed/generated file.
+  for (const { target, patched } of files) fs.writeFileSync(target, patched);
 }
 
 module.exports = hook;
