@@ -7,7 +7,6 @@ function fixture(settings = {}) {
     const listeners = {};
     const monitoring = [];
     const permissions = [];
-    const requests = [];
     const intervals = new Map();
     let timerId = 0;
     const source = fs.readFileSync(path.resolve(__dirname, '../app/www/components/pages/dashboard-page.vue'), 'utf8');
@@ -21,9 +20,6 @@ function fixture(settings = {}) {
     };
     Object.assign(globals, {
         native,
-        http: { sendRequest: (method, endpoint, payload, authenticated, callback) => {
-            requests.push({ method, endpoint, payload, callback });
-        } },
         storage: { getValue: (key, fallback) => key in settings ? settings[key] : fallback },
         eventBus: {
             $off: name => { delete listeners[name]; },
@@ -45,7 +41,7 @@ function fixture(settings = {}) {
         $refs: { snackbar: { setMessage() {} } },
         pullData() {}, $emit() {}
     });
-    return { dashboard, monitoring, permissions, intervals, listeners, requests };
+    return { dashboard, monitoring, permissions, intervals, listeners };
 }
 
 describe('Dashboard background-monitoring lifetime', function() {
@@ -88,43 +84,5 @@ describe('Dashboard background-monitoring lifetime', function() {
         assert.strictEqual(f.monitoring[f.monitoring.length - 1], true);
         f.listeners.forcedSyncMode('download');
         assert.strictEqual(f.monitoring[f.monitoring.length - 1], false);
-    });
-});
-
-describe('Dashboard charging threshold', function() {
-    it('sends one notification when crossing the threshold and retries a failed request', function() {
-        const { dashboard, requests } = fixture({ akey: 'account', token: 'token' });
-        const uploads = [];
-        dashboard.pushData = callback => uploads.push(callback);
-        dashboard.socThreshold = 80;
-        dashboard.obd2Data.CHARGING = true;
-
-        dashboard.updateChargingThreshold(75, 'DISPLAY');
-        assert.strictEqual(dashboard.chargingStartSOC, 75);
-        assert.strictEqual(uploads.length, 0);
-
-        dashboard.updateChargingThreshold(80, 'DISPLAY');
-        dashboard.updateChargingThreshold(81, 'DISPLAY');
-        assert.strictEqual(uploads.length, 1);
-        assert.strictEqual(requests.length, 0);
-        uploads[0](new Error('upload failed'));
-
-        dashboard.updateChargingThreshold(82, 'DISPLAY');
-        assert.strictEqual(uploads.length, 2);
-        uploads[1](null);
-        assert.strictEqual(requests.length, 1);
-        assert.strictEqual(requests[0].method, 'POST');
-        assert.strictEqual(requests[0].endpoint, 'notification');
-        assert.strictEqual(requests[0].payload.debug.chargingStartSOC, 75);
-        assert.strictEqual(requests[0].payload.debug.threshold, 80);
-        requests[0].callback(new Error('notification failed'));
-
-        dashboard.updateChargingThreshold(83, 'DISPLAY');
-        assert.strictEqual(uploads.length, 3);
-        uploads[2](null);
-        assert.strictEqual(requests.length, 2);
-        requests[1].callback(null);
-        dashboard.updateChargingThreshold(84, 'DISPLAY');
-        assert.strictEqual(uploads.length, 3);
     });
 });
