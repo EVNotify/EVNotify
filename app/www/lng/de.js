@@ -80,6 +80,8 @@ export default {
     ENGLISH: 'Englisch',
     SPANISH: 'Spanisch',
     AMPERA_E: 'Opel Ampera E',
+    CORSA_E: 'Opel Corsa-e',
+    CORSA_E_SUPPORT: 'Experimentelle Unterstützung für den Akkuladestand. Auch beim Laden muss die Zündung möglicherweise eingeschaltet sein.',
     BOLT_EV: 'Chevrolet Bolt',
     IONIQ_BEV: 'Hyundai IONIQ Elektro',
     IONIQ_HEV: 'Hyundai IONIQ Hybrid',
