@@ -202,144 +202,128 @@
                 runSetup(0);
             },
             parseData(data) {
-                var self = this,
-                    parsedData = {},
-                    baseData = self.getBaseData(),
-                    command = self.getCurrentCommand(),
-                    parsedSuccessfully = false;
+                var parsedData,
+                    baseData = this.getBaseData(),
+                    command = this.getCurrentCommand();
 
                 try {
-                    if (command.name === '2105') {
-                        var fourthBlock = '7EC24',
-                            fifthBlock = '7EC25',
-                            extractedFourthBlock = data.substring(data.indexOf(fourthBlock), data.indexOf(fifthBlock)),
-                            extractedFourthData = extractedFourthBlock.replace(fourthBlock, '');
-
-                        if (extractedFourthBlock) {
-                            parsedSuccessfully = true;
-                            parsedData = {
-                                SOC_DISPLAY: parseInt(
-                                    extractedFourthBlock.slice(-2), 16
-                                ) / 2, // last byte within 4th block
-                                SOH: ((
-                                        parseInt(
-                                            extractedFourthData.slice(0, 2), 16 // first byte within 4th block
-                                        ) << 8) +
-                                    parseInt(
-                                        extractedFourthData.slice(2, 4), 16 // second byte within 4th block
-                                    )
-                                ) / 10
-                            };
-                        }
-                    } else if (command.name === '2101') {
-                        var firstBlock = '7EC21',
-                            extractedFirstBlock = ((data.indexOf(firstBlock) !== -1) ? data.substring(data.indexOf(firstBlock), data.indexOf(firstBlock) +
-                                19) : ''),
-                            extractedFirstData = extractedFirstBlock.replace(firstBlock, ''),
-                            secondBlock = '7EC22',
-                            extractedSecondBlock = ((data.indexOf(secondBlock) !== -1) ? data.substring(data.indexOf(secondBlock), data.indexOf(secondBlock) +
-                                19) : ''),
-                            extractedSecondData = extractedSecondBlock.replace(secondBlock, ''),
-                            chargingBits = (parseInt(extractedFirstData.substr(-4).slice(0, 2), 16) >>> 0).toString(2), // before last byte within 1st block in binary
-                            thirdBlock = '7EC23',
-                            extractedThirdBlock = ((data.indexOf(thirdBlock) !== -1) ? data.substring(data.indexOf(thirdBlock), data.indexOf(thirdBlock) +
-                                19) : ''),
-                            extractedThirdData = extractedThirdBlock.replace(thirdBlock, ''),
-                            fourthBlock = '7EC24',
-                            extractedFourthBlock = ((data.indexOf(fourthBlock) !== -1) ? data.substring(data.indexOf(fourthBlock), data.indexOf(fourthBlock) +
-                                19) : ''),
-                            extractedFourthData = extractedFourthBlock.replace(fourthBlock, ''),
-                            fifthBlock = '7EC25',
-                            extractedFifthBlock = ((data.indexOf(fifthBlock) !== -1) ? data.substring(data.indexOf(fifthBlock), data.indexOf(fifthBlock) +
-                                19) : ''),
-                            extractedFifthData = extractedFifthBlock.replace(fifthBlock, ''),
-                            sixthBlock = '7EC26',
-                            extractedSixthBlock = ((data.indexOf(sixthBlock) !== -1) ? data.substring(data.indexOf(sixthBlock), data.indexOf(sixthBlock) +
-                                19) : ''),
-                            extractedSixthData = extractedSixthBlock.replace(sixthBlock, '');
-
-                        if (extractedFirstData && extractedSecondData && extractedThirdData && extractedFourthData && extractedFifthData && extractedSixthData && extractedSixthData !== '00000000000000') {
-                            parsedSuccessfully = true;
-                            // fill charging bits with leading zeros if smaller than 8 (counting binary from right to left!)
-                            chargingBits = new Array(8 - chargingBits.length + 1).join(0) + chargingBits;
-                            parsedData = {
-                                SOC_BMS: parseInt(extractedFirstData.slice(0, 2), 16) / 2, // first byte within 1st block
-                                CHARGING: parseInt(chargingBits.slice(0, 1)), // 7th bit of charging bits
-                                RAPID_CHARGE_PORT: parseInt(chargingBits.slice(1, 2)), // 6th bit of charging bits
-                                NORMAL_CHARGE_PORT: parseInt(chargingBits.slice(2, 3)), // 5th bit of charging bits,
-                                BATTERY_CELL_VOLTAGE_MAX: parseInt(extractedThirdData.slice(10, 12), 16) / 50, // sixth byte within 3rd block (PID byte X)
-                                BATTERY_CELL_VOLTAGE_MIN: parseInt(extractedFourthData.slice(0, 2), 16) / 50, // first byte within 4th block (PID byte Z)
-                                BATTERY_FAN_SPEED: parseInt(extractedFourthData.slice(6, 8), 16), // fourth byte within 4th block
-                                AUX_BATTERY_VOLTAGE: parseInt(extractedFourthData.slice(8, 10), 16) / 10, // 9th + 10th byte within fourth block divided by 10
-                                BATTERY_MIN_TEMPERATURE: helper.parseSigned(extractedSecondData.slice(8, 10), 16), // fifth byte within 2nd block
-                                BATTERY_MAX_TEMPERATURE: helper.parseSigned(extractedSecondData.slice(6, 8), 16), // fourth byte within 2nd block
-                                BATTERY_INLET_TEMPERATURE: helper.parseSigned(extractedThirdData.slice(8, 10), 16), // fifth byte within 3rd block
-                                DC_BATTERY_VOLTAGE: ((
-                                        parseInt(
-                                            extractedSecondData.slice(2, 4), 16 // second byte within 2nd block
-                                        ) << 8) +
-                                    parseInt(
-                                        extractedSecondData.slice(4, 6), 16 // third byte within 2nd block
-                                    )
-                                ) / 10,
-                                DC_BATTERY_CURRENT: helper.parseSigned(
-                                  (extractedFirstData.slice(12, 14) + extractedSecondData.slice(0, 2)), 16 // concat 7th byte of first block with first byte of second block
-                                ) * 0.1,
-                                CUMULATIVE_ENERGY_CHARGED: ((
-                                    (parseInt(
-                                        extractedFifthBlock.slice(-2), 16 // last byte within 5th block
-                                    ) << 24) + 
-                                    (parseInt(
-                                        extractedSixthData.slice(0, 2), 16 // first byte within 6th block
-                                    ) << 16) + 
-                                    (parseInt(
-                                        extractedSixthData.slice(2, 4), 16 // second byte within 6th block
-                                    ) << 8) + 
-                                    (parseInt(
-                                        extractedSixthData.slice(4, 6), 16 // third byte within 6th block
-                                    )
-                                )) / 10),
-                                CUMULATIVE_ENERGY_DISCHARGED: ((
-                                    (parseInt(
-                                        extractedSixthData.slice(6, 8), 16 // fourth byte within 6th block
-                                    ) << 24) + 
-                                    (parseInt(
-                                        extractedSixthData.slice(8, 10), 16 // fifth byte within 6th block
-                                    ) << 16) + 
-                                    (parseInt(
-                                        extractedSixthData.slice(10, 12), 16 // sixth byte within 6th block
-                                    ) << 8) + 
-                                    (parseInt(
-                                        extractedSixthData.slice(12, 14), 16 // seventh byte within 6th block
-                                    )
-                                )) / 10)
-                            };
-                            parsedData.BATTERY_CELL_VOLTAGE_DELTA = parsedData.BATTERY_CELL_VOLTAGE_MAX - parsedData.BATTERY_CELL_VOLTAGE_MIN;
-                            // add battery power
-                            parsedData.DC_BATTERY_POWER = parsedData.DC_BATTERY_CURRENT * parsedData.DC_BATTERY_VOLTAGE / 1000;
-                        }
-                    } else if (command.name === '22B002') {
-                        var extractedOdoData = self.extractIsoTpPayload(data, '7CE');
-
-                        if (extractedOdoData.length >= 24 && extractedOdoData.slice(0, 6) === '62B002') {
-                            parsedSuccessfully = true;
-                            parsedData = {
-                                ODO: parseInt(extractedOdoData.slice(18, 24), 16)
-                            };
-                        }
-                    }
+                    if (command.name === '2105') parsedData = this.decodeChargeStatus(data);
+                    else if (command.name === '2101') parsedData = this.decodeBatteryData(data);
+                    else if (command.name === '22B002') parsedData = this.decodeOdometer(data);
                 } catch (err) {
                     console.error(err);
                 }
-                if (parsedSuccessfully) self.markCommandSuccess();
-                else if (self.hasCommandFailure(data)) self.markCommandFailure();
-                // extend with base data
-                Object.keys(baseData).forEach(key => parsedData[key] = baseData[key]);
-                console.log({
-                    parsedData
-                });
-                self.advanceCommand();
+                if (parsedData) this.markCommandSuccess();
+                else if (this.hasCommandFailure(data)) this.markCommandFailure();
+
+                parsedData = Object.assign(parsedData || {}, baseData);
+                console.log({ parsedData });
+                this.advanceCommand();
                 return parsedData;
+            },
+            decodeChargeStatus(data) {
+                var fourthBlock = '7EC24',
+                    fifthBlock = '7EC25',
+                    extractedFourthBlock = data.substring(data.indexOf(fourthBlock), data.indexOf(fifthBlock)),
+                    extractedFourthData = extractedFourthBlock.replace(fourthBlock, '');
+
+                if (!extractedFourthBlock) return null;
+                return {
+                    SOC_DISPLAY: parseInt(
+                        extractedFourthBlock.slice(-2), 16
+                    ) / 2, // last byte within 4th block
+                    SOH: ((
+                            parseInt(
+                                extractedFourthData.slice(0, 2), 16 // first byte within 4th block
+                            ) << 8) +
+                        parseInt(
+                            extractedFourthData.slice(2, 4), 16 // second byte within 4th block
+                        )
+                    ) / 10
+                };
+            },
+            decodeBatteryData(data) {
+                function readBlock(prefix) {
+                    var start = data.indexOf(prefix);
+                    return start === -1 ? '' : data.substring(start, start + 19);
+                }
+
+                var extractedFirstData = readBlock('7EC21').slice(5),
+                    extractedSecondData = readBlock('7EC22').slice(5),
+                    extractedThirdData = readBlock('7EC23').slice(5),
+                    extractedFourthData = readBlock('7EC24').slice(5),
+                    extractedFifthBlock = readBlock('7EC25'),
+                    extractedSixthData = readBlock('7EC26').slice(5);
+
+                if (![extractedFirstData, extractedSecondData, extractedThirdData, extractedFourthData, extractedSixthData].every(Boolean)
+                    || extractedFifthBlock.length <= 5 || extractedSixthData === '00000000000000') return null;
+                // fill charging bits with leading zeros if smaller than 8 (counting binary from right to left!)
+                var chargingBits = (parseInt(extractedFirstData.substr(-4).slice(0, 2), 16) >>> 0).toString(2);
+                chargingBits = new Array(8 - chargingBits.length + 1).join(0) + chargingBits;
+                var parsedData = {
+                    SOC_BMS: parseInt(extractedFirstData.slice(0, 2), 16) / 2, // first byte within 1st block
+                    CHARGING: parseInt(chargingBits.slice(0, 1)), // 7th bit of charging bits
+                    RAPID_CHARGE_PORT: parseInt(chargingBits.slice(1, 2)), // 6th bit of charging bits
+                    NORMAL_CHARGE_PORT: parseInt(chargingBits.slice(2, 3)), // 5th bit of charging bits,
+                    BATTERY_CELL_VOLTAGE_MAX: parseInt(extractedThirdData.slice(10, 12), 16) / 50, // sixth byte within 3rd block (PID byte X)
+                    BATTERY_CELL_VOLTAGE_MIN: parseInt(extractedFourthData.slice(0, 2), 16) / 50, // first byte within 4th block (PID byte Z)
+                    BATTERY_FAN_SPEED: parseInt(extractedFourthData.slice(6, 8), 16), // fourth byte within 4th block
+                    AUX_BATTERY_VOLTAGE: parseInt(extractedFourthData.slice(8, 10), 16) / 10, // 9th + 10th byte within fourth block divided by 10
+                    BATTERY_MIN_TEMPERATURE: helper.parseSigned(extractedSecondData.slice(8, 10), 16), // fifth byte within 2nd block
+                    BATTERY_MAX_TEMPERATURE: helper.parseSigned(extractedSecondData.slice(6, 8), 16), // fourth byte within 2nd block
+                    BATTERY_INLET_TEMPERATURE: helper.parseSigned(extractedThirdData.slice(8, 10), 16), // fifth byte within 3rd block
+                    DC_BATTERY_VOLTAGE: ((
+                            parseInt(
+                                extractedSecondData.slice(2, 4), 16 // second byte within 2nd block
+                            ) << 8) +
+                        parseInt(
+                            extractedSecondData.slice(4, 6), 16 // third byte within 2nd block
+                        )
+                    ) / 10,
+                    DC_BATTERY_CURRENT: helper.parseSigned(
+                      (extractedFirstData.slice(12, 14) + extractedSecondData.slice(0, 2)), 16 // concat 7th byte of first block with first byte of second block
+                    ) * 0.1,
+                    CUMULATIVE_ENERGY_CHARGED: ((
+                        (parseInt(
+                            extractedFifthBlock.slice(-2), 16 // last byte within 5th block
+                        ) << 24) +
+                        (parseInt(
+                            extractedSixthData.slice(0, 2), 16 // first byte within 6th block
+                        ) << 16) +
+                        (parseInt(
+                            extractedSixthData.slice(2, 4), 16 // second byte within 6th block
+                        ) << 8) +
+                        (parseInt(
+                            extractedSixthData.slice(4, 6), 16 // third byte within 6th block
+                        )
+                    )) / 10),
+                    CUMULATIVE_ENERGY_DISCHARGED: ((
+                        (parseInt(
+                            extractedSixthData.slice(6, 8), 16 // fourth byte within 6th block
+                        ) << 24) +
+                        (parseInt(
+                            extractedSixthData.slice(8, 10), 16 // fifth byte within 6th block
+                        ) << 16) +
+                        (parseInt(
+                            extractedSixthData.slice(10, 12), 16 // sixth byte within 6th block
+                        ) << 8) +
+                        (parseInt(
+                            extractedSixthData.slice(12, 14), 16 // seventh byte within 6th block
+                        )
+                    )) / 10)
+                };
+                parsedData.BATTERY_CELL_VOLTAGE_DELTA = parsedData.BATTERY_CELL_VOLTAGE_MAX - parsedData.BATTERY_CELL_VOLTAGE_MIN;
+                // add battery power
+                parsedData.DC_BATTERY_POWER = parsedData.DC_BATTERY_CURRENT * parsedData.DC_BATTERY_VOLTAGE / 1000;
+                return parsedData;
+            },
+            decodeOdometer(data) {
+                var extractedOdoData = this.extractIsoTpPayload(data, '7CE');
+
+                if (extractedOdoData.length < 24 || extractedOdoData.slice(0, 6) !== '62B002') return null;
+                return {
+                    ODO: parseInt(extractedOdoData.slice(18, 24), 16)
+                };
             },
             getBaseData() {
                 return {

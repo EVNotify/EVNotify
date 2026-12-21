@@ -74,14 +74,14 @@ describe('Background Bluetooth preference in normal Settings', function() {
         assert.ok(!f.events.includes('backgroundModeChanged'));
     });
 
-    for (const value of [true, false]) {
+    [true, false].forEach(function(value) {
         it('loads the existing ' + value + ' choice without restarting the service', async function() {
             f = fixture({ debugSettings: { backgroundMode: value } }); await f.tick();
             assert.strictEqual(f.settings.backgroundMode, value);
             assert.ok(!f.writes.includes('debugSettings'));
             assert.ok(!f.events.includes('backgroundModeChanged'));
         });
-    }
+    });
 
     it('applies offline changes immediately, preserving other settings and surviving a page reload', async function() {
         const other = { persistentNotification: true, resturl: 'https://example.test/', realtimeSync: true };
@@ -109,7 +109,7 @@ describe('Background Bluetooth preference in normal Settings', function() {
         });
     });
 
-    for (const platform of ['ios', 'browser']) {
+    ['ios', 'browser'].forEach(function(platform) {
         it('hides the Android-only switch on ' + platform + ' and preserves its saved choice', async function() {
             f = fixture({ debugSettings: { backgroundMode: true } }, platform); await f.tick();
             assert.strictEqual(f.row(), null);
@@ -117,7 +117,7 @@ describe('Background Bluetooth preference in normal Settings', function() {
             assert.strictEqual(f.state.debugSettings.backgroundMode, true);
             assert.ok(!f.events.includes('backgroundModeChanged'));
         });
-    }
+    });
 
     it('shows the switch when Cordova identifies Android after initial rendering', async function() {
         f = fixture({}, 'browser');

@@ -28,7 +28,7 @@ describe('Live OBD debug routing', function() {
         assert.strictEqual(f.find('DashboardPage'), dashboard);
     });
 
-    for (const buildInfo of [{ debug: false }, null]) {
+    [{ debug: false }, null].forEach(function(buildInfo) {
         it('blocks dashboard debugging with ' + (buildInfo ? 'release' : 'missing') + ' metadata', async function() {
             f = await fixture('/debugdata/?view=raw', buildInfo);
             assert.strictEqual(f.router.currentRoute.path, '/dashboard');
@@ -49,7 +49,7 @@ describe('Live OBD debug routing', function() {
             assert.strictEqual(f.router.currentRoute.path, '/dashboard');
             assert.ok(!f.find('DebugDataPage'));
         });
-    }
+    });
 
     it('retains the polling owner, live responses and uploads across dashboard/debug/dashboard', async function() {
         f = await fixture('/dashboard');

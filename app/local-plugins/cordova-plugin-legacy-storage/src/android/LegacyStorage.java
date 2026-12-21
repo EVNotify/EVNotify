@@ -92,50 +92,22 @@ public final class LegacyStorage extends CordovaPlugin {
         return state;
     }
 
-    @Override public boolean execute(String action, JSONArray args, CallbackContext callback) {
+    @Override
+    public boolean execute(String action, JSONArray args, CallbackContext callback) {
         try {
             synchronized (stateLock) {
                 SharedPreferences prefs = preferences();
                 if ("getState".equals(action)) {
-                    JSONObject state = new JSONObject();
-                    String status = prefs.getString("status", "new");
-                    state.put("status", status);
-                    if (("pending".equals(status) || "complete".equals(status)) && prefs.contains("snapshot"))
-                        state.put("snapshot", validate(new JSONObject(prefs.getString("snapshot", "{}"))));
-                    if (prefs.contains("auth"))
-                        state.put("auth", validateAuth(new JSONObject(prefs.getString("auth", "{}"))));
-                    callback.success(state);
+                    getState(prefs, callback);
                 } else if ("stage".equals(action)) {
-                    if (suppressed()) { callback.error("RECOVERY_SUPPRESSED"); return true; }
-                    JSONObject snapshot = validate(args.getJSONObject(0));
-                    if (!prefs.edit().putString("snapshot", snapshot.toString()).putString("status", "pending").commit())
-                        callback.error("RECOVERY_STATE_WRITE_FAILED");
-                    else callback.success();
+                    stage(prefs, args, callback);
                 } else if ("complete".equals(action) || "suppress".equals(action)) {
-                    // A late completion must never undo an explicit logout/account change.
-                    String status = "suppress".equals(action) || "suppressed".equals(prefs.getString("status", "new"))
-                        ? "suppressed" : "complete";
-                    SharedPreferences.Editor editor = prefs.edit().putString("status", status);
-                    // localStorage readback confirms memory, not a disk flush. Retain the
-                    // completed journal so a kill during WebView's delayed commit can replay it.
-                    if ("suppressed".equals(status)) editor.remove("snapshot");
-                    if ("suppress".equals(action) && args.length() > 0) {
-                        JSONObject options = args.getJSONObject(0);
-                        if (options.has("auth"))
-                            editor.putString("auth", validateAuth(options.getJSONObject("auth")).toString());
-                    }
-                    if (!editor.commit())
-                        callback.error("RECOVERY_STATE_WRITE_FAILED");
-                    else {
-                        handler.post(() -> cancelRead("RECOVERY_SUPPRESSED"));
-                        callback.success();
-                    }
+                    finish(prefs, "suppress".equals(action), args, callback);
                 } else if ("read".equals(action)) {
-                    if (suppressed()) { callback.error("RECOVERY_SUPPRESSED"); return true; }
-                    final String reader = asset("legacy-storage-reader.js")
-                        .replace("__EVNOTIFY_LEGACY_KEYS__", keys().toString());
-                    handler.post(() -> beginRead(reader, callback));
-                } else return false;
+                    read(callback);
+                } else {
+                    return false;
+                }
             }
         } catch (Exception error) {
             // Never include snapshots, tokens or exception messages in errors/logging.
@@ -144,11 +116,77 @@ public final class LegacyStorage extends CordovaPlugin {
         return true;
     }
 
+    private void getState(SharedPreferences prefs, CallbackContext callback) throws Exception {
+        JSONObject state = new JSONObject();
+        String status = prefs.getString("status", "new");
+        state.put("status", status);
+        if (("pending".equals(status) || "complete".equals(status)) && prefs.contains("snapshot")) {
+            state.put("snapshot", validate(new JSONObject(prefs.getString("snapshot", "{}"))));
+        }
+        if (prefs.contains("auth")) {
+            state.put("auth", validateAuth(new JSONObject(prefs.getString("auth", "{}"))));
+        }
+        callback.success(state);
+    }
+
+    private void stage(SharedPreferences prefs, JSONArray args, CallbackContext callback) throws Exception {
+        if (suppressed()) {
+            callback.error("RECOVERY_SUPPRESSED");
+            return;
+        }
+        JSONObject snapshot = validate(args.getJSONObject(0));
+        if (prefs.edit().putString("snapshot", snapshot.toString()).putString("status", "pending").commit()) {
+            callback.success();
+        } else {
+            callback.error("RECOVERY_STATE_WRITE_FAILED");
+        }
+    }
+
+    private void finish(SharedPreferences prefs, boolean suppress, JSONArray args, CallbackContext callback)
+            throws Exception {
+        // A late completion must never undo an explicit logout/account change.
+        String status = suppress || "suppressed".equals(prefs.getString("status", "new"))
+            ? "suppressed" : "complete";
+        SharedPreferences.Editor editor = prefs.edit().putString("status", status);
+        // Keep the journal on completion so it can be replayed if the WebView has yet to flush localStorage.
+        if ("suppressed".equals(status)) {
+            editor.remove("snapshot");
+        }
+        if (suppress && args.length() > 0) {
+            JSONObject options = args.getJSONObject(0);
+            if (options.has("auth")) {
+                editor.putString("auth", validateAuth(options.getJSONObject("auth")).toString());
+            }
+        }
+        if (editor.commit()) {
+            handler.post(() -> cancelRead("RECOVERY_SUPPRESSED"));
+            callback.success();
+        } else {
+            callback.error("RECOVERY_STATE_WRITE_FAILED");
+        }
+    }
+
+    private void read(CallbackContext callback) throws Exception {
+        if (suppressed()) {
+            callback.error("RECOVERY_SUPPRESSED");
+            return;
+        }
+        final String reader = asset("legacy-storage-reader.js")
+            .replace("__EVNOTIFY_LEGACY_KEYS__", keys().toString());
+        handler.post(() -> beginRead(reader, callback));
+    }
+
     @SuppressWarnings("deprecation")
     private void beginRead(String reader, CallbackContext callback) {
         synchronized (stateLock) {
-            if (suppressed()) { callback.error("RECOVERY_SUPPRESSED"); return; }
-            if (active != null) { callback.error("RECOVERY_BUSY"); return; }
+            if (suppressed()) {
+                callback.error("RECOVERY_SUPPRESSED");
+                return;
+            }
+            if (active != null) {
+                callback.error("RECOVERY_BUSY");
+                return;
+            }
             ReadAttempt attempt = new ReadAttempt(callback);
             active = attempt;
             handler.postDelayed(attempt.timeout, TIMEOUT_MS);
@@ -179,7 +217,8 @@ public final class LegacyStorage extends CordovaPlugin {
                     @Override public void onPageFinished(WebView webView, String url) {
                         if (attempt.done || reading) return;
                         if (!HELPER.equals(url) || !HELPER.equals(webView.getUrl())) {
-                            attempt.finish(null, "RECOVERY_ORIGIN_REJECTED"); return;
+                            attempt.finish(null, "RECOVERY_ORIGIN_REJECTED");
+                            return;
                         }
                         reading = true;
                         webView.evaluateJavascript(reader, result -> {

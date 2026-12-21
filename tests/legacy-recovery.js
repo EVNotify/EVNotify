@@ -64,7 +64,7 @@ describe('Legacy Android credential recovery', function() {
         assert.strictEqual(f.reads(), 1);
     });
 
-    for (const credentials of [{ akey: 'current', token: 'new-token' }, { akey: 'current' }, { token: 'new-token' }]) {
+    [{ akey: 'current', token: 'new-token' }, { akey: 'current' }, { token: 'new-token' }].forEach(function(credentials) {
         it('preserves current credentials ' + JSON.stringify(credentials), async function() {
             const f = fixture(credentials);
             assert.strictEqual((await f.coordinator().run()).status, 'skipped');
@@ -73,7 +73,7 @@ describe('Legacy Android credential recovery', function() {
             assert.strictEqual(f.reads(), 0);
             assert.strictEqual(f.state().status, 'suppressed');
         });
-    }
+    });
 
     it('resumes a journaled half-written pair without mixing accounts', async function() {
         const snapshot = { akey: '000123', token: 'old-token', settings: '{"car":"IONIQ"}' };
@@ -199,14 +199,14 @@ describe('Legacy Android credential recovery', function() {
         assert.strictEqual(f.state().status, 'suppressed');
     });
 
-    for (const status of ['complete', 'suppressed']) {
+    ['complete', 'suppressed'].forEach(function(status) {
         it('respects durable ' + status + ' state even with empty localStorage', async function() {
             const f = fixture({}, {}, { status });
             assert.strictEqual((await f.coordinator().run()).status, status);
             assert.strictEqual(f.reads(), 0);
             assert.strictEqual(f.store.getItem('akey'), null);
         });
-    }
+    });
 
     it('shares one attempt between concurrent recovery callers', async function() {
         const f = fixture();

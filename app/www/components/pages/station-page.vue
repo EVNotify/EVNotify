@@ -145,8 +145,6 @@
                                 self.buildMap();
                             });
                         }
-                    } else {
-                        // TODO
                     }
                 });
             },
@@ -169,7 +167,7 @@
                     }).then(response => {
                         self.photos[photo.id] = response.body;
                         if (++cnt === self.station.photos.length) self.loadedPhotos = true;
-                    }).catch(); // TODO
+                    }).catch();
                 });
             },
             convertPhoto(photo) {

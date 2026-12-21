@@ -134,13 +134,13 @@ describe('Patched Java subscription behavior', function() {
         concurrentDelivery: 'delivery and cleanup are serialized',
         concurrentCleanup: 'concurrent cleanup releases the callback once'
     };
-    for (const [scenario, description] of Object.entries(scenarios)) {
+    Object.entries(scenarios).forEach(function([scenario, description]) {
         it(description, function() {
             const run = spawnSync('java', ['-cp', root, 'BluetoothCleanupHarness', scenario], { encoding: 'utf8', timeout: 12000 });
             assert.strictEqual(run.status, 0, run.error || run.stderr);
             assert.ok(run.stdout.includes('PASS ' + scenario));
         });
-    }
+    });
 });
 
 describe('Patched Java socket connection', function() {
@@ -155,13 +155,13 @@ describe('Patched Java socket connection', function() {
     });
     after(function() { if (root) fs.rmSync(root, { recursive: true, force: true }); });
 
-    for (const [scenario, description] of [
+    [
         ['denied', 'reports a socket permission denial and clears the pending connection'],
         ['fallback', 'still tries the RFCOMM fallback after a socket I/O error']
-    ]) {
+    ].forEach(function([scenario, description]) {
         it(description, function() {
             const run = spawnSync('java', ['-cp', root, 'BluetoothConnectHarness', scenario], { encoding: 'utf8', timeout: 12000 });
             assert.strictEqual(run.status, 0, run.error || run.stderr);
         });
-    }
+    });
 });

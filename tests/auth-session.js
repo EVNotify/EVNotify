@@ -30,6 +30,8 @@ function fixture(saved = {}) {
     const EventBus = { $emit: (...args) => events.push(args) };
     const Vue = { http: {} };
     ['get', 'post', 'put', 'delete'].forEach(method => Vue.http[method] = (...args) => ({
+        // The test double exposes Vue Resource's then method and captures callbacks for manual delivery.
+        // eslint-disable-next-line unicorn/no-thenable
         then(success, failure) { requests.push({ method, args, success, failure }); }
     }));
     const http = load('app/www/components/modules/http.vue', { authSession, EventBus, Vue, RESTURL: window.RESTURL });

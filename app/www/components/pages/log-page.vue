@@ -215,8 +215,6 @@
                     this.startTime = ('0' + tmpStart.getHours()).slice(-2) + ':' + ('0' + tmpStart.getMinutes()).slice(
                         -2);
                     this.endTime = ('0' + tmpEnd.getHours()).slice(-2) + ':' + ('0' + tmpEnd.getMinutes()).slice(-2);
-                } else {
-                    // TODO
                 }
             },
             createChart() {
@@ -383,7 +381,6 @@
                         if (Array.isArray(self.log.stats)) {
                             self.createChart();
                             eventBus.$off('deviceReady');
-                            // FIXME
                             self.buildMap();
                             if (self.$root.deviceReady) self.buildMap();
                             else {
@@ -392,8 +389,6 @@
                                 });
                             }
                         }
-                    } else {
-                        // TODO
                     }
                 });
             }

@@ -10,29 +10,6 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-class CordovaPlugin {
-    public boolean execute(String action, JSONArray args, CallbackContext callback) { return false; }
-}
-interface SharedPreferences {
-    String getString(String key, String fallback);
-    boolean contains(String key);
-    Editor edit();
-    interface Editor {
-        Editor putString(String key, String value);
-        Editor remove(String key);
-        boolean commit();
-    }
-}
-class CallbackContext {
-    int successes, errors;
-    String error;
-    JSONObject state;
-    List<String> events;
-    void success() { successes++; if (events != null) events.add("success"); }
-    void success(JSONObject result) { state = result; success(); }
-    void error(String value) { errors++; error = value; }
-}
-
 public class LegacyStorageStateHarness extends CordovaPlugin {
     static void check(boolean value, String message) { if (!value) throw new AssertionError(message); }
     private static final int MAX_SNAPSHOT_BYTES = 1024 * 1024;
@@ -51,12 +28,25 @@ public class LegacyStorageStateHarness extends CordovaPlugin {
         public Editor edit() {
             return new Editor() {
                 final Map<String, String> pending = new LinkedHashMap<>(memory);
-                public Editor putString(String key, String value) { pending.put(key, value); return this; }
-                public Editor remove(String key) { pending.remove(key); return this; }
+
+                public Editor putString(String key, String value) {
+                    pending.put(key, value);
+                    return this;
+                }
+
+                public Editor remove(String key) {
+                    pending.remove(key);
+                    return this;
+                }
+
                 public boolean commit() {
                     // Android updates its memory map even when persisting to disk fails.
                     memory = pending;
-                    if (failNext) { failNext = false; events.add("failed"); return false; }
+                    if (failNext) {
+                        failNext = false;
+                        events.add("failed");
+                        return false;
+                    }
                     disk = new LinkedHashMap<>(pending);
                     events.add("committed");
                     return true;
@@ -92,7 +82,9 @@ public class LegacyStorageStateHarness extends CordovaPlugin {
     }
     private void succeeds(String action, JSONObject argument) {
         CallbackContext callback = invoke(action, argument);
-        check(callback.successes == 1 && callback.errors == 0, "Action failed: " + action + ": " + callback.error);
+        check(
+                callback.successes == 1 && callback.errors == 0,
+                "Action failed: " + action + ": " + callback.error);
     }
     private JSONObject state() {
         CallbackContext callback = invoke("getState", null);
@@ -110,7 +102,9 @@ public class LegacyStorageStateHarness extends CordovaPlugin {
         if (!loggedOut) auth.put("session", snapshot());
         return auth;
     }
-    private void persistAuth(JSONObject auth) { succeeds("suppress", new JSONObject().put("auth", auth)); }
+    private void persistAuth(JSONObject auth) {
+        succeeds("suppress", new JSONObject().put("auth", auth));
+    }
     private static void same(JSONObject expected, JSONObject actual) {
         check(expected.similar(actual), "Changed persisted values");
     }
@@ -125,9 +119,13 @@ public class LegacyStorageStateHarness extends CordovaPlugin {
             same(snapshot, plugin.state().getJSONObject("snapshot"));
             if (scenario.equals("completeFailure")) {
                 plugin.prefs.failNext = true;
-                check(plugin.invoke("complete", null).errors == 1, "Reported failed commit as success");
+                check(
+                        plugin.invoke("complete", null).errors == 1,
+                        "Reported failed commit as success");
                 plugin = plugin.reboot();
-                check("pending".equals(plugin.state().getString("status")), "Failed completion persisted");
+                check(
+                        "pending".equals(plugin.state().getString("status")),
+                        "Failed completion persisted");
             }
             plugin.succeeds("complete", null);
             plugin = plugin.reboot();
@@ -139,11 +137,17 @@ public class LegacyStorageStateHarness extends CordovaPlugin {
             plugin.succeeds("stage", snapshot());
             plugin.succeeds("complete", null);
             plugin.persistAuth(original);
-            check(plugin.prefs.events.subList(plugin.prefs.events.size() - 2, plugin.prefs.events.size())
-                .equals(java.util.Arrays.asList("committed", "success")), "Acknowledged credentials before disk commit");
+            check(
+                    plugin.prefs
+                            .events
+                            .subList(plugin.prefs.events.size() - 2, plugin.prefs.events.size())
+                            .equals(java.util.Arrays.asList("committed", "success")),
+                    "Acknowledged credentials before disk commit");
             plugin = plugin.reboot();
             same(original, plugin.state().getJSONObject("auth"));
-            check(!plugin.state().has("snapshot"), "Account acceptance retained old migration snapshot");
+            check(
+                    !plugin.state().has("snapshot"),
+                    "Account acceptance retained old migration snapshot");
             if (scenario.equals("authRoundtrip")) {
                 JSONObject renewed = auth(false, "8");
                 renewed.getJSONObject("session").put("token", "00000000000000000000000000000009");
@@ -158,17 +162,24 @@ public class LegacyStorageStateHarness extends CordovaPlugin {
                 plugin.succeeds("complete", null);
                 plugin = plugin.reboot();
                 same(logout, plugin.state().getJSONObject("auth"));
-                check("suppressed".equals(plugin.state().getString("status")), "Late completion undid logout");
+                check(
+                        "suppressed".equals(plugin.state().getString("status")),
+                        "Late completion undid logout");
             } else if (scenario.equals("noArgumentPreserves")) {
                 plugin.succeeds("suppress", null);
                 plugin.succeeds("complete", null);
                 plugin = plugin.reboot();
                 same(original, plugin.state().getJSONObject("auth"));
-                check(plugin.invoke("stage", snapshot()).errors == 1, "Suppressed recovery accepted new journal");
+                check(
+                        plugin.invoke("stage", snapshot()).errors == 1,
+                        "Suppressed recovery accepted new journal");
             } else if (scenario.equals("commitFailure")) {
                 plugin.prefs.failNext = true;
-                check(plugin.invoke("suppress", new JSONObject().put("auth", auth(true, "8"))).errors == 1,
-                    "Acknowledged credentials that failed to reach disk");
+                check(
+                        plugin.invoke("suppress", new JSONObject().put("auth", auth(true, "8")))
+                                        .errors
+                                == 1,
+                        "Acknowledged credentials that failed to reach disk");
                 same(original, plugin.reboot().state().getJSONObject("auth"));
             } else if (scenario.equals("invalidAuth")) {
                 JSONObject[] invalid = {
@@ -176,11 +187,15 @@ public class LegacyStorageStateHarness extends CordovaPlugin {
                     auth(false, "8").put("generation", 8),
                     auth(false, "8").put("session", snapshot().put("token", 123)),
                     auth(false, "8").put("session", snapshot().put("akey", "")),
-                    auth(false, "8").put("session", snapshot().put("unrelated_private_key", "private"))
+                    auth(false, "8")
+                            .put("session", snapshot().put("unrelated_private_key", "private"))
                 };
                 for (JSONObject candidate : invalid) {
-                    check(plugin.invoke("suppress", new JSONObject().put("auth", candidate)).errors == 1,
-                        "Persisted invalid authoritative auth record");
+                    check(
+                            plugin.invoke("suppress", new JSONObject().put("auth", candidate))
+                                            .errors
+                                    == 1,
+                            "Persisted invalid authoritative auth record");
                     same(original, plugin.reboot().state().getJSONObject("auth"));
                 }
             } else throw new AssertionError("Unknown scenario");

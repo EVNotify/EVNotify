@@ -23,16 +23,17 @@ describe('Native SOC notification lifecycle', function() {
         const template = fs.readFileSync(path.join(__dirname, 'fixtures/ForegroundNotificationHarness.java'), 'utf8');
         const file = path.join(root, 'ForegroundNotificationHarness.java');
         fs.writeFileSync(file, template.replace('/* PLUGIN_FIELDS */', fields).replace('/* PLUGIN_METHODS */', methods));
-        const result = spawnSync('javac', ['-d', root, file], { encoding: 'utf8', timeout: 25000 });
+        const stub = path.join(__dirname, 'fixtures', 'StubService.java');
+        const result = spawnSync('javac', ['-d', root, file, stub], { encoding: 'utf8', timeout: 25000 });
         assert.strictEqual(result.status, 0, result.error || result.stderr);
     });
     after(function() { if (root) fs.rmSync(root, { recursive: true, force: true }); });
-    for (const api of [24, 26, 36]) {
+    [24, 26, 36].forEach(function(api) {
         it('stays silent, updates one notification and ignores callbacks after shutdown on API ' + api, function() {
             const result = spawnSync('java', ['-cp', root, 'ForegroundNotificationHarness', String(api)],
                 { encoding: 'utf8', timeout: 15000 });
             assert.strictEqual(result.status, 0, result.error || result.stderr);
             assert.ok(result.stdout.includes('PASS API ' + api));
         });
-    }
+    });
 });

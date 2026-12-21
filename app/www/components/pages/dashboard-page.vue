@@ -544,11 +544,9 @@
                     display: self.obd2Data.SOC_DISPLAY,
                     bms: self.obd2Data.SOC_BMS
                 }, false, err => {
-                    // TODO: if err.status===0, the request failed because of a timeout, which most likely means that there is no internet connection. We could collect all of these failed requests and push them later to keep history.
                     self.syncEventEmitter(err, 'upload');
                     if (!err) {
                         http.sendRequest('POST', 'extended', extendedPayload, false, err => {
-                            // TODO: if err.status===0, the request failed because of a timeout, which most likely means that there is no internet connection. We could collect all of these failed requests and push them later to keep history.
                             self.syncEventEmitter(err, 'upload');
                             if (typeof callback === 'function') callback(err);
                         }, 10000);
@@ -563,7 +561,6 @@
                     akey: storage.getValue('akey'),
                     token: storage.getValue('token')
                 }, false, (err, res) => {
-                    // TODO: if err.status===0, the request failed because of a timeout, which most likely means that there is no internet connection. We could collect all of these failed requests and push them later to keep history.
                     var baseData = self.$refs[self.car].getBaseData();
 
                     self.syncEventEmitter(err, 'download');
@@ -582,7 +579,6 @@
                         akey: storage.getValue('akey'),
                         token: storage.getValue('token')
                     }, false, (err, res) => {
-                    // TODO: if err.status===0, the request failed because of a timeout, which most likely means that there is no internet connection. We could collect all of these failed requests and push them later to keep history.
                         self.syncEventEmitter(err, 'download');
                         if (err || !res) return;
                         var extendedFieldMap = {
@@ -823,7 +819,6 @@
                                         accuracy: pos.coords.accuracy
                                     }
                                 }, false, err => { 
-                                    // TODO: if err.status===0, the request failed because of a timeout, which most likely means that there is no internet connection. We could collect all of these failed requests and push them later to keep history. 
                                 }, 2000);
                             }, err => console.log(err), {
                                 maximumAge: 2000,
@@ -868,6 +863,42 @@
                 if (typeof bluetoothSerial !== 'undefined') bluetoothSerial.unsubscribe();
                 if (this.locationWatcher) navigator.geolocation.clearWatch(this.locationWatcher);
                 this.$refs.snackbar.setMessage('STANDBY_MODE_ACTIVATED', false, 'warning');
+            },
+            updateChargingThreshold(soc, socType) {
+                const self = this;
+                // reset charging started info if no longer charging
+                if (self.chargingStarted && !self.obd2Data.CHARGING) self.chargingStarted = self.chargingStartSOC = 0;
+                // track charging started
+                if (self.obd2Data.CHARGING) {
+                    self.chargingStarted = parseInt(new Date().getTime() / 1000);
+                    if (!self.chargingStartSOC) self.chargingStartSOC = soc;
+                }
+                // soc threshold watcher
+                if (self.obd2Data.CHARGING && self.chargingStartSOC < self.socThreshold && soc >= self.socThreshold && !self.notificationSent) {
+                    self.notificationSent = true;
+                    self.usedNotificationType = socType;
+                    // update current state of charge
+                    self.pushData(err => {
+                        if (!err) {
+                            // sent notification that soc has reached
+                            http.sendRequest('POST', 'notification', {
+                                akey: storage.getValue('akey'),
+                                token: storage.getValue('token'),
+                                debug: {
+                                    chargingStartSOC: self.chargingStartSOC,
+                                    threshold: self.socThreshold,
+                                    now: parseInt(new Date().getTime() / 1000),
+                                    obd2Data: self.obd2Data
+                                }
+                            }, false, err => {
+                                if (err) self.notificationSent = false;
+                            });
+                        } else self.notificationSent = false;
+                    });
+                } else if (self.notificationSent && soc && socType === self.usedNotificationType && soc < self.socThreshold) {
+                    // reset notification sent
+                    self.notificationSent = false;
+                }
             },
             updateNotification(soc) {
                 eventBus.$emit('socChanged', soc);
@@ -930,7 +961,6 @@
                         try {
                             eventBus.$off('standby');
                             eventBus.$on('standby', err => {
-                                // TODO we should inform the user, that standby mode was not successful
                                 navigator.app.exitApp();    
                             });
                             self.$refs[self.car].standbyMode();
@@ -963,39 +993,7 @@
                 self.updateNotification(soc);
                 // inform user once about success
                 if (!self.communicationEstablished) self.communicationEstablished = true;
-                // reset charging started info if no longer charging
-                if (self.chargingStarted && !self.obd2Data.CHARGING) self.chargingStarted = self.chargingStartSOC = 0;
-                // track charging started
-                if (self.obd2Data.CHARGING) {
-                    self.chargingStarted = parseInt(new Date().getTime() / 1000);
-                    if (!self.chargingStartSOC) self.chargingStartSOC = soc;
-                }
-                // soc threshold watcher
-                if (self.obd2Data.CHARGING && self.chargingStartSOC < self.socThreshold && soc >= self.socThreshold && !self.notificationSent) {
-                    self.notificationSent = true;
-                    self.usedNotificationType = socType;
-                    // update current state of charge
-                    self.pushData(err => {
-                        if (!err) {
-                            // sent notification that soc has reached
-                            http.sendRequest('POST', 'notification', {
-                                akey: storage.getValue('akey'),
-                                token: storage.getValue('token'),
-                                debug: {
-                                    chargingStartSOC: self.chargingStartSOC,
-                                    threshold: self.socThreshold,
-                                    now: parseInt(new Date().getTime() / 1000),
-                                    obd2Data: self.obd2Data
-                                }
-                            }, false, err => {
-                                if (err) self.notificationSent = false;
-                            });
-                        } else self.notificationSent = false;
-                    });
-                } else if (self.notificationSent && soc && socType === self.usedNotificationType && soc < self.socThreshold) {
-                    // reset notification sent
-                    self.notificationSent = false;
-                }
+                self.updateChargingThreshold(soc, socType);
             });
             eventBus.$off('obd2DebugData');
             eventBus.$on('obd2DebugData', function(entry) {

@@ -108,7 +108,8 @@ describe('Native recovery callback lifecycle', function() {
         const template = fs.readFileSync(path.join(__dirname, 'fixtures/LegacyStorageHarness.java'), 'utf8');
         const target = path.join(output, 'LegacyStorageHarness.java');
         fs.writeFileSync(target, template.replace('/* PLUGIN_LIFECYCLE */', lifecycle));
-        const compile = spawnSync('javac', ['-d', output, target], { encoding: 'utf8', timeout: 25000 });
+        const stub = path.join(__dirname, 'fixtures', 'legacy-reader', 'CordovaPlugin.java');
+        const compile = spawnSync('javac', ['-d', output, target, stub], { encoding: 'utf8', timeout: 25000 });
         assert.strictEqual(compile.status, 0, String(compile.error || compile.stderr));
     });
     after(function() {
@@ -123,12 +124,14 @@ describe('Native recovery callback lifecycle', function() {
         stopFailure: 'still destroys the reader and reports completion when stopping it fails',
         destroyFailure: 'still reports completion when destroying the reader fails'
     };
-    for (const [scenario, description] of Object.entries(cases)) it(description, function() {
-        const result = spawnSync('java', ['-cp', output, 'LegacyStorageHarness', scenario], {
-            encoding: 'utf8', timeout: 15000
+    Object.entries(cases).forEach(function([scenario, description]) {
+        it(description, function() {
+            const result = spawnSync('java', ['-cp', output, 'LegacyStorageHarness', scenario], {
+                encoding: 'utf8', timeout: 15000
+            });
+            assert.strictEqual(result.status, 0, String(result.error || result.stderr));
+            assert.ok(result.stdout.includes('PASS ' + scenario));
         });
-        assert.strictEqual(result.status, 0, String(result.error || result.stderr));
-        assert.ok(result.stdout.includes('PASS ' + scenario));
     });
 });
 
@@ -165,7 +168,9 @@ describe('Native credential journal durability', function() {
         const target = path.join(output, 'LegacyStorageStateHarness.java');
         fs.writeFileSync(target, template.replace('/* PLUGIN_STATE */', source.slice(start, end))
             .replace('/* KEYS_JSON */', JSON.stringify(JSON.stringify(keys))));
-        const compile = spawnSync('javac', ['-cp', jsonJar, '-d', output, target], {
+        const stubs = ['CordovaPlugin.java', 'SharedPreferences.java', 'CallbackContext.java']
+            .map(file => path.join(__dirname, 'fixtures', 'legacy-state', file));
+        const compile = spawnSync('javac', ['-cp', jsonJar, '-d', output, target, ...stubs], {
             encoding: 'utf8', timeout: 25000
         });
         assert.strictEqual(compile.status, 0, String(compile.error || compile.stderr));
@@ -182,11 +187,13 @@ describe('Native credential journal durability', function() {
         commitFailure: 'reports a failed auth commit and preserves the previous durable session',
         invalidAuth: 'rejects malformed or mixed-type authoritative credential records'
     };
-    for (const [scenario, description] of Object.entries(cases)) it(description, function() {
-        const result = spawnSync('java', ['-cp', [output, jsonJar].join(path.delimiter), 'LegacyStorageStateHarness', scenario], {
-            encoding: 'utf8', timeout: 15000
+    Object.entries(cases).forEach(function([scenario, description]) {
+        it(description, function() {
+            const result = spawnSync('java', ['-cp', [output, jsonJar].join(path.delimiter), 'LegacyStorageStateHarness', scenario], {
+                encoding: 'utf8', timeout: 15000
+            });
+            assert.strictEqual(result.status, 0, String(result.error || result.stderr));
+            assert.ok(result.stdout.includes('PASS ' + scenario));
         });
-        assert.strictEqual(result.status, 0, String(result.error || result.stderr));
-        assert.ok(result.stdout.includes('PASS ' + scenario));
     });
 });

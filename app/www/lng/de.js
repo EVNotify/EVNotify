@@ -250,4 +250,4 @@ export default {
     EXPORT_LOG_TEXT: 'Du kannst diesen Log mit allen zugehörigen Daten exportieren. Hierbei wird eine Datei generiert, die an die angegebene E-Mail versandt wird. Der Prozess kann einige Minuten in Anspruch nehmen.',
     LOG_EXPORTED: 'Log exportiert. Prüfe Deine E-Mail',
     LOG_EXPORTED_ERROR: 'Fehler beim Export des Logs'
-}
+};

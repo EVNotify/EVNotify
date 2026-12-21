@@ -114,13 +114,10 @@
                     }, true, (err, stations) => {
                         if (!err && Array.isArray(stations)) {
                             self.stations = stations;
-                        } else {
-                            // TODO
                         }
                     });
                 }, err => {
                     console.warn('could not resolve position');
-                    // TODO
                 }, {
                     maximumAge: 2000,
                     timeout: 5000,

@@ -26,12 +26,12 @@ describe('Native background WebView lifecycle', function() {
         coalesce: 'coalesces repeated pause/stop/screen events',
         cycles: 'keeps one receiver across repeated foreground/background cycles'
     };
-    for (const [scenario, description] of Object.entries(cases)) {
+    Object.entries(cases).forEach(function([scenario, description]) {
         it(description, function() {
             const result = spawnSync('java', ['-cp', root, 'de.appplant.cordova.plugin.background.BackgroundWebViewHarness', scenario],
                 { encoding: 'utf8', timeout: 15000 });
             assert.strictEqual(result.status, 0, result.error || result.stderr);
             assert.ok(result.stdout.includes('PASS ' + scenario));
         });
-    }
+    });
 });

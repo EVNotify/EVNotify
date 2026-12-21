@@ -56,55 +56,37 @@ export default function createLegacyRecovery(options) {
         return { akey: storage.getItem('akey'), token: storage.getItem('token') };
     }
 
-    async function recover() {
-        var plugin = getPlugin();
-        if (!plugin) throw new Error('Recovery unavailable');
-        var identity = sessionKey();
-        function stillCurrent() {
-            if (sessionKey() !== identity) throw new Error('Recovery superseded');
+    function inspectJournal(state, current) {
+        if (state.status === 'new') {
+            if (hasValue(current.akey) || hasValue(current.token)) return { suppressionStatus: 'skipped' };
+            return {};
         }
-        var state = await call(plugin, 'getState');
-        stillCurrent();
-        // Native auth commits precede WebStorage writes. Reconcile them during
-        // cold startup before any page can use a stale on-disk account/token.
-        if (state.auth && options.restoreAuth) {
-            options.restoreAuth(state.auth);
-            identity = sessionKey();
+        if (state.status !== 'pending' && state.status !== 'complete') throw new Error('Invalid recovery state');
+
+        var snapshot = state.snapshot;
+        if (!snapshot || typeof snapshot !== 'object') throw new Error('Invalid recovery journal');
+        // Only our journal can authorize finishing a half-written pair.
+        if (credentialKeys.some(key => hasValue(current[key]) && current[key] !== snapshot[key])) {
+            return { suppressionStatus: 'conflict' };
         }
-        if (state.status === 'suppressed' || (state.status === 'complete' && !state.snapshot)) return { status: state.status };
+        return { snapshot };
+    }
 
-        var current = rawPair();
-        var snapshot;
-        if (state.status === 'pending' || state.status === 'complete') {
-            snapshot = state.snapshot;
-            if (!snapshot || typeof snapshot !== 'object') throw new Error('Invalid recovery journal');
-            // Only our journal can authorize finishing a half-written pair.
-            if (credentialKeys.some(key => hasValue(current[key]) && current[key] !== snapshot[key])) {
-                await call(plugin, 'suppress');
-                return { status: 'conflict' };
+    function snapshotForDestination(source) {
+        if (!source || typeof source !== 'object') throw new Error('Invalid recovery snapshot');
+        var snapshot = {};
+        var keys = preferenceKeys.slice();
+        if (hasPair(source)) keys = keys.concat(accountKeys, credentialKeys);
+        keys.forEach(key => {
+            var existing = storage.getItem(key);
+            if (typeof source[key] === 'string' && (existing === null || (credentialKeys.includes(key) && existing === ''))) {
+                snapshot[key] = source[key];
             }
-        } else if (state.status === 'new') {
-            if (hasValue(current.akey) || hasValue(current.token)) {
-                await call(plugin, 'suppress');
-                return { status: 'skipped' };
-            }
-            var source = await call(plugin, 'read');
-            stillCurrent();
-            if (!source || typeof source !== 'object') throw new Error('Invalid recovery snapshot');
-            snapshot = {};
-            var keys = preferenceKeys.slice();
-            if (hasPair(source)) keys = keys.concat(accountKeys, credentialKeys);
-            keys.forEach(key => {
-                var existing = storage.getItem(key);
-                if (typeof source[key] === 'string' && (existing === null || (credentialKeys.includes(key) && existing === ''))) {
-                    snapshot[key] = source[key];
-                }
-            });
-            stillCurrent();
-            await call(plugin, 'stage', [snapshot]);
-            stillCurrent();
-        } else throw new Error('Invalid recovery state');
+        });
+        return snapshot;
+    }
 
+    function applySnapshot(snapshot) {
         // Settings go first so quota errors cannot activate a session before its
         // settings are restored. Existing destination preferences always win.
         var changed = false;
@@ -135,6 +117,41 @@ export default function createLegacyRecovery(options) {
                 throw error;
             }
         }
+        return changed;
+    }
+
+    async function recover() {
+        var plugin = getPlugin();
+        if (!plugin) throw new Error('Recovery unavailable');
+        var identity = sessionKey();
+        function stillCurrent() {
+            if (sessionKey() !== identity) throw new Error('Recovery superseded');
+        }
+        var state = await call(plugin, 'getState');
+        stillCurrent();
+        // Native auth commits precede WebStorage writes. Reconcile them during
+        // cold startup before any page can use a stale on-disk account/token.
+        if (state.auth && options.restoreAuth) {
+            options.restoreAuth(state.auth);
+            identity = sessionKey();
+        }
+        if (state.status === 'suppressed' || (state.status === 'complete' && !state.snapshot)) return { status: state.status };
+
+        var { snapshot, suppressionStatus } = inspectJournal(state, rawPair());
+        if (suppressionStatus) {
+            await call(plugin, 'suppress');
+            return { status: suppressionStatus };
+        }
+        if (state.status === 'new') {
+            var source = await call(plugin, 'read');
+            stillCurrent();
+            snapshot = snapshotForDestination(source);
+            stillCurrent();
+            await call(plugin, 'stage', [snapshot]);
+            stillCurrent();
+        }
+
+        var changed = applySnapshot(snapshot);
         if (state.status === 'complete' && !changed) return { status: 'complete' };
         identity = sessionKey();
         await call(plugin, 'complete');

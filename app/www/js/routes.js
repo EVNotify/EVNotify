@@ -12,8 +12,8 @@ export default function createRoutes(pages) {
         { path: '/station', component: pages.StationPage },
         { path: '/settings', component: pages.SettingsPage },
         { path: '/debugsettings', component: pages.DebugSettingsPage },
-        isDebugBuild()
-            ? { path: '/debugdata', meta: { monitoringView: 'debugdata' }, components: { monitoring: pages.DashboardPage, default: pages.DebugDataPage } }
-            : { path: '/debugdata', redirect: '/dashboard' }
+        isDebugBuild() ?
+            { path: '/debugdata', meta: { monitoringView: 'debugdata' }, components: { monitoring: pages.DashboardPage, default: pages.DebugDataPage } } :
+            { path: '/debugdata', redirect: '/dashboard' }
     ];
 }
