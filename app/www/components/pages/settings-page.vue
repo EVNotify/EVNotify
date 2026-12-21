@@ -245,11 +245,17 @@
                     <md-list slot="md-expand">
                         <md-field>
                             <label for="devices">{{ translated.OBD2_DEVICE }}</label>
-                            <md-select v-model="settings.device" required @click="listDevices()">
+                            <md-select v-if="bluetoothPermissionGranted" v-model="settings.device" required @click="listDevices()">
                                 <md-option v-for="(device, index) in devices" :key="index" :value="device.id">{{
                                     device.name }}</md-option>
                             </md-select>
+                            <span class="md-helper-text bluetooth-permission-notice" v-if="!bluetoothPermissionGranted">
+                                {{ translated.BLUETOOTH_PERMISSION_REQUIRED }}
+                            </span>
                         </md-field>
+                        <md-button class="md-raised md-primary" v-if="!bluetoothPermissionGranted" @click="listDevices()">
+                            {{ translated.BLUETOOTH_PERMISSION_REQUEST }}
+                        </md-button>
                         <a href="#" @click="showBluetoothSettings()">{{ translated.OBD2_DEVICE_PAIR }}</a>
                     </md-list>
                 </md-list-item>
@@ -257,6 +263,15 @@
                     <img src="icons/location_on.svg" class="settingicon"/>
                     <span class="md-list-item-text v-step-5">{{ translated.BLUETOOTH_AUTO_ENABLE }}</span>
                     <md-switch v-model="autobluetooth"></md-switch>
+                </md-list-item>
+
+                <md-list-item v-if="isAndroid" class="background-monitoring-setting">
+                    <img src="icons/bluetooth_connected.svg" class="settingicon"/>
+                    <div class="md-list-item-text">
+                        <span>{{ translated.BLUETOOTH_BACKGROUND_MONITORING }}</span>
+                        <span class="background-monitoring-description">{{ translated.BLUETOOTH_BACKGROUND_MONITORING_DESCRIPTION }}</span>
+                    </div>
+                    <md-switch v-model="backgroundMode" :aria-label="translated.BLUETOOTH_BACKGROUND_MONITORING"></md-switch>
                 </md-list-item>
                 <md-list-item>
                     <img src="icons/settings_brightness.svg" class="settingicon"/>
@@ -325,9 +340,11 @@
 <script>
     import http from './../modules/http.vue';
     import storage from './../modules/storage.vue';
+    import authSession from '../../js/auth-session.js';
     import translation from './../modules/translation.vue';
     import eventBus from './../modules/event.vue';
     import helper from './../modules/helper.vue';
+    import native from './../modules/native.vue';
     import toolbar from './../container/toolbar.vue';
     import snackbar from './../modules/snackbar.vue';
     import settings from './../container/settings.vue';
@@ -339,12 +356,14 @@
                 translated: {},
                 settings: {},
                 devices: [],
+                bluetoothPermissionGranted: true,
                 carMessage: '',
                 errortracking: false,
                 locationsync: false,
                 keepawake: false,
                 autoboot: false,
                 autobluetooth: true,
+                backgroundMode: false,
                 akey: '',
                 token: '',
                 qr: false,
@@ -403,12 +422,18 @@
                 }
             };
         },
+        computed: {
+            isAndroid() {
+                return this.$root.appPlatform === 'android';
+            }
+        },
         watch: {
             'settings.lng': 'setLng',
             'locationsync': 'setLocationSync',
             'keepawake': 'setKeepAwake',
             'autoboot': 'setAutoBoot',
             'autobluetooth': 'setAutoBluetooth',
+            'backgroundMode': 'setBackgroundMode',
             'settings.push': 'setPush'
         },
         methods: {
@@ -494,9 +519,9 @@
             setPush() {
                 // fix for md-switch accepting only booleans instead of numbers that equal boolean values
                 this.settings.push = (this.settings.push == true);
-                if (window.cordova && window.FCMPlugin) {
-                    if (this.settings.push) FCMPlugin.subscribeToTopic(this.token);
-                    else FCMPlugin.unsubscribeFromTopic(this.token);
+                if (native.isCordova()) {
+                    if (this.settings.push) native.subscribeToPushTopic(this.token);
+                    else native.unsubscribeFromPushTopic(this.token);
                 }
             },
             setKeepAwake() {
@@ -507,6 +532,16 @@
             },
             setAutoBluetooth() {
                 storage.setValue('autobluetooth', this.autobluetooth);
+            },
+            setBackgroundMode() {
+                if (!this.isAndroid) return;
+                var debugSettings = storage.getValue('debugSettings', {});
+                // Loading a saved choice must not write or restart monitoring.
+                if (!!debugSettings.backgroundMode === this.backgroundMode) return;
+                storage.setValue('debugSettings', Object.assign({}, debugSettings, {
+                    backgroundMode: this.backgroundMode
+                }));
+                eventBus.$emit('backgroundModeChanged');
             },
             saveSettings() {
                 var self = this;
@@ -527,15 +562,24 @@
                 var self = this;
 
                 bluetoothSerial.enable(enabled => {
+                    self.bluetoothPermissionGranted = true;
                     bluetoothSerial.list(devices => {
+                        self.devices = [];
                         devices.forEach((device, idX) => {
                             Vue.set(self.devices, idX, device);
                         });
-                    }, err => console.log(err));
-                }, err => console.log(err));
+                    }, err => {
+                        self.bluetoothPermissionGranted = false;
+                        console.log(err);
+                    });
+                }, err => {
+                    self.bluetoothPermissionGranted = false;
+                    console.log(err);
+                });
             },
             resetToken() {
                 var self = this;
+                const session = authSession.capture(undefined, { akey: self.akey, token: self.token });
 
                 // reset token and store new generated token
                 http.sendRequest('PUT', 'renewtoken', {
@@ -545,10 +589,15 @@
                 }, true, (err, res) => {
                     if (!err && res && res.token) {
                         // subscribe to new token and unsubsribe from previous one
-                        if (window.cordova && window.FCMPlugin) FCMPlugin.unsubscribeFromTopic(storage.getValue('token'));
-                        storage.setValue('token', (self.token = res.token));
-                        if (window.cordova && window.FCMPlugin) FCMPlugin.subscribeToTopic(storage.getValue('token'));
-                        self.$refs.snackbar.setMessage('TOKEN_RESETTED', false, 'success');
+                        const oldToken = storage.getValue('token');
+                        authSession.accept(session.akey, res.token, () => {
+                            self.token = res.token;
+                            if (native.isCordova()) {
+                                native.unsubscribeFromPushTopic(oldToken);
+                                native.subscribeToPushTopic(res.token);
+                            }
+                            self.$refs.snackbar.setMessage('TOKEN_RESETTED', false, 'success');
+                        }, () => self.$refs.snackbar.setMessage('UNEXPECTED_ERROR', false, 'error'), session);
                     } else self.$refs.snackbar.setMessage(((err && err.status === 401) ? 'INVALID_CREDENTIALS' : 'UNEXPECTED_ERROR'), false, 'error');
                 });
                 self.password = '';
@@ -584,10 +633,12 @@
                 self.password = self.newPassword = self.newPassword2 = '';
             },
             logout() {
-                storage.removeValue('akey');
-                storage.removeValue('token');
-                storage.removeValue('settings');
-                this.$router.push('/');
+                const oldToken = storage.getValue('token');
+                authSession.logout(() => {
+                    if (native.isCordova() && oldToken) native.unsubscribeFromPushTopic(oldToken);
+                    eventBus.$emit('socNotificationStop');
+                    this.$router.push('/');
+                }, () => this.$refs.snackbar.setMessage('UNEXPECTED_ERROR', false, 'error'));
             },
             countDevClick() {
                 var self = this;
@@ -668,6 +719,7 @@
             self.keepawake = storage.getValue('keepawake');
             self.locationsync = storage.getValue('locationsync');
             self.autobluetooth = storage.getValue('autobluetooth', true);
+            self.backgroundMode = !!storage.getValue('debugSettings', {}).backgroundMode;
             // wait for cordova device to be ready - apply listener, if not ready yet
             eventBus.$off('deviceReady');
             if (self.$root.deviceReady) self.listDevices();
@@ -700,6 +752,23 @@
 </script>
 
 <style scoped>
+    .background-monitoring-setting .md-list-item-text {
+        min-width: 0;
+        margin-right: 16px;
+    }
+
+    .background-monitoring-setting .md-list-item-text,
+    .background-monitoring-setting .md-list-item-text span {
+        white-space: normal;
+        overflow: visible;
+        text-overflow: clip;
+    }
+
+    .background-monitoring-description {
+        font-size: 12px;
+        line-height: 1.4;
+    }
+
     .version {
         text-align: right;
         font-style: italic;
@@ -709,8 +778,12 @@
         color: red;
         font-weight: bold;
     }
+    .bluetooth-permission-notice {
+        color: red;
+        white-space: initial;
+    }
     .telegram-linking-text {
-        color: #4589fc;
+        color: #00297A;
         text-decoration: underline;
     }
 </style>

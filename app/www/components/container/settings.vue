@@ -58,10 +58,16 @@
             <md-divider></md-divider>
             <md-field>
                 <label for="devices">{{ translated.OBD2_DEVICE }}</label>
-                <md-select v-model="settings.device" required class="v-step-4">
+                <md-select v-if="bluetoothPermissionGranted" v-model="settings.device" required class="v-step-4">
                     <md-option v-for="(device, index) in devices" :key="index" :value="device.id">{{ device.name }}</md-option>
                 </md-select>
+                <span class="md-helper-text bluetooth-permission-notice" v-if="!bluetoothPermissionGranted">
+                    {{ translated.BLUETOOTH_PERMISSION_REQUIRED }}
+                </span>
             </md-field>
+            <md-button class="md-raised md-primary" v-if="!bluetoothPermissionGranted" @click="listDevices()">
+                {{ translated.BLUETOOTH_PERMISSION_REQUEST }}
+            </md-button>
             <a href="#" @click="showBluetoothSettings()">{{ translated.OBD2_DEVICE_PAIR }}</a>
             <md-subheader class="md-primary">
                 <b>{{ translated.NOTIFICATIONS }}</b>
@@ -91,6 +97,7 @@
     import helper from './../modules/helper.vue';
     import storage from './../modules/storage.vue';
     import eventBus from './../modules/event.vue';
+    import native from './../modules/native.vue';
 
     export default {
         data() {
@@ -105,6 +112,7 @@
                 },
                 carMessage: '',
                 devices: [],
+                bluetoothPermissionGranted: true,
                 autoboot: false,
                 keepawake: false,
                 steps: [{
@@ -186,9 +194,9 @@
                 eventBus.$emit('settings_languageChanged');
             },
             setPush() {
-                if (window.cordova && window.FCMPlugin) {
-                    if (this.settings.push) FCMPlugin.subscribeToTopic(storage.getValue('token'));
-                    else FCMPlugin.unsubscribeFromTopic(storage.getValue('token'));
+                if (native.isCordova()) {
+                    if (this.settings.push) native.subscribeToPushTopic(storage.getValue('token'));
+                    else native.unsubscribeFromPushTopic(storage.getValue('token'));
                 }
             },
             translatePage() {
@@ -198,10 +206,17 @@
                 var self = this;
 
                 bluetoothSerial.enable(enabled => {
+                    self.bluetoothPermissionGranted = true;
                     bluetoothSerial.list(devices => {
                         self.devices = devices;
-                    }, err => console.error(err));
-                }, err => console.error(err));
+                    }, err => {
+                        self.bluetoothPermissionGranted = false;
+                        console.error(err);
+                    });
+                }, err => {
+                    self.bluetoothPermissionGranted = false;
+                    console.error(err);
+                });
             },
             showBluetoothSettings() {
                 if (typeof bluetoothSerial !== 'undefined') bluetoothSerial.showBluetoothSettings();
@@ -245,3 +260,10 @@
         }
     }
 </script>
+
+<style scoped>
+    .bluetooth-permission-notice {
+        color: red;
+        white-space: initial;
+    }
+</style>

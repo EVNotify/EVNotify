@@ -1,5 +1,20 @@
 <!-- Module to store and retrieve values within localStorage -->
 <script>
+    function parseStoredValue(value) {
+        // try to detect JSON object or array to return parsed value
+        if (typeof value === 'string' && (value.substr(0, 2) === '{"' || value.substr(0, 2) === '[{')) {
+            try {
+                return JSON.parse(value);
+            } catch (error) {}
+        }
+        if (typeof value.toString === 'function' && !value.toString().includes('e') && !isNaN(parseFloat(value)) && isFinite(value)) {
+            return parseFloat(value);
+        }
+        if (value === 'true') return true;
+        if (value === 'false') return false;
+        return value;
+    }
+
     export default {
         /**
          * Saves value for given key within localStorage
@@ -26,14 +41,9 @@
 
             if (key && typeof key === 'string' && window.localStorage) {
                 value = window.localStorage.getItem(key);
-                // try to detect JSON object or array to return parsed value
-                if (typeof value === 'string' && (value.substr(0, 2) === '{"' || value.substr(0, 2) === '[{')) {
-                    try {
-                        return JSON.parse(value);
-                    } catch (error) {}
-                }
-                if (value) return (typeof value.toString === 'function' && !value.toString().includes('e') && (!isNaN(parseFloat(value)) && isFinite(value)) ? parseFloat(value) :
-                    ((value === 'true') ? true : ((value === 'false') ? false : value)));
+                // Account identifiers are opaque strings, including leading zeroes.
+                if (key === 'akey' || key === 'token') return value === null ? '' : value;
+                if (value) return parseStoredValue(value);
                 if (defaultValue) return defaultValue;
                 return '';
             }

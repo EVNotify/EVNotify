@@ -215,8 +215,6 @@
                     this.startTime = ('0' + tmpStart.getHours()).slice(-2) + ':' + ('0' + tmpStart.getMinutes()).slice(
                         -2);
                     this.endTime = ('0' + tmpEnd.getHours()).slice(-2) + ':' + ('0' + tmpEnd.getMinutes()).slice(-2);
-                } else {
-                    // TODO
                 }
             },
             createChart() {
@@ -273,6 +271,38 @@
                                 lineTension: 0,
                                 spanGaps: true,
                                 data: self.log.stats.map(stat => stat.battery_inlet_temperature),
+                            },
+                            {
+                                label: 'Battery Cell Voltage (Min) V',
+                                borderColor: '#1c7c54',
+                                fill: false,
+                                lineTension: 0,
+                                spanGaps: true,
+                                data: self.log.stats.map(stat => stat.battery_cell_voltage_min),
+                            },
+                            {
+                                label: 'Battery Cell Voltage (Max) V',
+                                borderColor: '#6a4c93',
+                                fill: false,
+                                lineTension: 0,
+                                spanGaps: true,
+                                data: self.log.stats.map(stat => stat.battery_cell_voltage_max),
+                            },
+                            {
+                                label: 'Battery Cell Voltage Delta mV',
+                                borderColor: '#ff9f1c',
+                                fill: false,
+                                lineTension: 0,
+                                spanGaps: true,
+                                data: self.log.stats.map(stat => stat.battery_cell_voltage_delta != null ? Math.round(stat.battery_cell_voltage_delta * 1000) : stat.battery_cell_voltage_delta),
+                            },
+                            {
+                                label: 'Battery Fan Speed',
+                                borderColor: '#0081a7',
+                                fill: false,
+                                lineTension: 0,
+                                spanGaps: true,
+                                data: self.log.stats.map(stat => stat.battery_fan_speed),
                             }
                         ].concat(((charging) ? [] : [{
                             label: 'GPS_SPEED',
@@ -311,7 +341,7 @@
                     var map = L.map('log-map');
 
                     map.fitBounds(L.polyline(coords, {
-                        color: '#4589fc'
+                        color: '#00297A'
                     }).addTo(map).getBounds());
 
                     L.tileLayer('https://api.mapbox.com/styles/v1/{id}/tiles/{z}/{x}/{y}?access_token={accessToken}', {
@@ -351,7 +381,6 @@
                         if (Array.isArray(self.log.stats)) {
                             self.createChart();
                             eventBus.$off('deviceReady');
-                            // FIXME
                             self.buildMap();
                             if (self.$root.deviceReady) self.buildMap();
                             else {
@@ -360,8 +389,6 @@
                                 });
                             }
                         }
-                    } else {
-                        // TODO
                     }
                 });
             }

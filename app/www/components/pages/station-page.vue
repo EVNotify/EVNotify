@@ -107,6 +107,7 @@
 <script>
     import http from './../modules/http.vue';
     import eventBus from './../modules/event.vue';
+    import native from './../modules/native.vue';
     import translation from './../modules/translation.vue';
     import toolbar from './../container/toolbar.vue';
     import bottomBar from './../container/bottom-bar.vue';
@@ -144,8 +145,6 @@
                                 self.buildMap();
                             });
                         }
-                    } else {
-                        // TODO
                     }
                 });
             },
@@ -168,7 +167,7 @@
                     }).then(response => {
                         self.photos[photo.id] = response.body;
                         if (++cnt === self.station.photos.length) self.loadedPhotos = true;
-                    }).catch(); // TODO
+                    }).catch();
                 });
             },
             convertPhoto(photo) {
@@ -188,10 +187,12 @@
                             maxPower = Math.max.apply(Math, (self.station.chargepoints.map(chargepoint => chargepoint.power))),
                             icon = ((maxPower >= 50) ? 'fast' : ((maxPower >= 11)? 'normal' : 'slow'));
 
-                        L.tileLayer('https://api.tiles.mapbox.com/v4/{id}/{z}/{x}/{y}.png?access_token={accessToken}', {
+                        L.tileLayer('https://api.mapbox.com/styles/v1/{id}/tiles/{z}/{x}/{y}?access_token={accessToken}', {
                             attribution: 'Map data &copy; <a href="https://www.openstreetmap.org/">OpenStreetMap</a> contributors, <a href="https://creativecommons.org/licenses/by-sa/2.0/">CC-BY-SA</a>, Imagery © <a href="https://www.mapbox.com/">Mapbox</a>',
                             maxZoom: 18,
-                            id: 'mapbox.streets',
+                            tileSize: 512,
+                            zoomOffset: -1,
+                            id: 'mapbox/streets-v11',
                             accessToken: MAPBOX_TOKEN
                         }).addTo(map);
                         
@@ -217,8 +218,8 @@
                 });
                 eventBus.$off('station_navigate');
                 eventBus.$on('station_navigate', () => {
-                    if (self.station.coordinates && window.cordova && window.launchnavigator) {
-                        launchnavigator.navigate([self.station.coordinates.lat, self.station.coordinates.lng]);
+                    if (self.station.coordinates && native.isCordova()) {
+                        native.navigateToCoordinates(self.station.coordinates.lat, self.station.coordinates.lng);
                     }
                 });
                 eventBus.$off('stationcardsCached');
@@ -262,8 +263,8 @@
 </style>
 
 <style>
-    .vueperslides__arrows .vueperslides__arrow {
-        fill: #448aff;
+.vueperslides__arrows .vueperslides__arrow {
+        fill: #00297A;
     }
     #station-map {
         width: 100%;

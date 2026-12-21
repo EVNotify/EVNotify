@@ -1,0 +1,4 @@
+jshint:
+  version: 2.13.6
+  config_file: .jshintrc
+  ignore_file: .jshintignore
