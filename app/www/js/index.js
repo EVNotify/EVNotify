@@ -15,6 +15,8 @@ import StationPage from './../components/pages/station-page.vue';
 import SettingsPage from './../components/pages/settings-page.vue';
 import DebugSettingsPage from './../components/pages/debug-settings-page.vue';
 import DebugDataPage from './../components/pages/debug-data-page.vue';
+import SupportPage from './../components/pages/support-page.vue';
+import createSupportBilling from './support-billing.js';
 import MomentJS from 'moment';
 import createRoutes from './routes.js';
 import bootstrap from './bootstrap.js';
@@ -52,6 +54,7 @@ var recovery = createLegacyRecovery({
 });
 
 function startApp(cordovaReady) {
+    const supportBilling = createSupportBilling();
     Vue.use(VueMaterial.default);
     Vue.use(VueResource);
     Vue.use(VueRouter);
@@ -66,13 +69,13 @@ function startApp(cordovaReady) {
     var router = new VueRouter({
         routes: createRoutes({
             LoginPage, RegistrationPage, DashboardPage, LogsPage, LogPage,
-            StationsPage, StationPage, SettingsPage, DebugSettingsPage, DebugDataPage
+            StationsPage, StationPage, SettingsPage, DebugSettingsPage, DebugDataPage, SupportPage
         })
     });
 
     // Deep links must respect the same session state as the login page.
     router.beforeEach((to, from, next) => {
-        var protectedPage = ['/dashboard', '/logs', '/log', '/settings', '/debugsettings', '/debugdata'].includes(to.path.replace(/\/$/, ''));
+        var protectedPage = ['/dashboard', '/logs', '/log', '/settings', '/debugsettings', '/debugdata', '/support'].includes(to.path.replace(/\/$/, ''));
         var savedSettings = storage.getValue('settings');
         if (protectedPage && (!storage.getValue('akey') || !storage.getValue('token') || authSession.isRejected() ||
             !savedSettings || typeof savedSettings !== 'object')) next('/');
@@ -85,6 +88,7 @@ function startApp(cordovaReady) {
         data() {
             return {
                 deviceReady: false,
+                supportBilling,
                 recoveryResult: recovery.getResult(),
                 updateAvailable: false,
                 loading: false,
@@ -135,6 +139,11 @@ function startApp(cordovaReady) {
             eventBus.$emit('backbuttonPressed', e);
         });
         vm.appPlatform = ((window.device && typeof device.platform === 'string') ? device.platform.toLowerCase() : 'browser');
+        if (window.cordova.platformId === 'android') {
+            // The Cordova Purchase module creates its store on the next tick.
+            setTimeout(() => supportBilling.initialize(window.CdvPurchase), 0);
+            document.addEventListener('resume', supportBilling.refresh);
+        }
         const socNotifications = createSocNotifications({
             native,
             getSettings: () => storage.getValue('debugSettings', {}),

@@ -10,6 +10,7 @@
     <content src="index.html" />
     <hook src="scripts/write-build-info.js" type="before_compile" />
     <hook src="scripts/patch-bluetooth-serial.js" type="after_prepare" />
+    <hook src="scripts/patch-play-consumption.js" type="after_prepare" />
     <hook src="scripts/patch-android-splash-theme.js" type="after_prepare" />
     <hook src="scripts/patch-android-background-mode.js" type="before_prepare" />
     <hook src="scripts/patch-android-background-mode.js" type="after_prepare" />
@@ -93,6 +94,7 @@
     <plugin name="cordova-plugin-background-mode" spec="0.7.3" />
     <plugin name="cordova-plugin-dialogs" spec="^2.0.2" />
     <plugin name="cordova-plugin-legacy-storage" spec="file:local-plugins/cordova-plugin-legacy-storage" />
+    <plugin name="cordova-plugin-purchase" spec="13.20.1" />
     <engine name="browser" spec="^7.0.0" />
     <engine name="android" spec="^15.0.0" />
 </widget>
