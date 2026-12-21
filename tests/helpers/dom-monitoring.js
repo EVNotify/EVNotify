@@ -120,19 +120,21 @@ module.exports = async function fixture(initialRoute, buildInfo = { debug: true 
     };
     const Debug = component('app/www/components/pages/debug-data-page.vue', { toolbar: Toolbar, bottomBar: BottomBar });
     Debug.name = 'DebugDataPage';
+    const Support = component('app/www/components/pages/support-page.vue');
+    const supportBilling = load('app/www/js/support-billing.js', timers)();
     const App = component('app/www/components/pages/App.vue');
     // Animation timing is unrelated to ownership; v-show and both router views stay real.
     App.components = { transition: { functional: true, render: (h, context) => context.children[0] } };
     const Empty = { render: h => h('span') };
     const createRoutes = load('app/www/js/routes.js', { isDebugBuild });
     const router = new window.VueRouter({ mode: 'abstract', routes: createRoutes({
-        DashboardPage: Dashboard, DebugDataPage: Debug,
+        DashboardPage: Dashboard, DebugDataPage: Debug, SupportPage: Support,
         LoginPage: Empty, RegistrationPage: Empty, LogsPage: Empty, LogPage: Empty,
         StationsPage: Empty, StationPage: Empty, SettingsPage: Empty, DebugSettingsPage: Empty
     }) });
     const vm = new Vue({
         router,
-        data: { loading: false, updateAvailable: false, deviceReady: true, MomentJS: moment },
+        data: { loading: false, updateAvailable: false, deviceReady: true, MomentJS: moment, supportBilling },
         render: h => h(App)
     }).$mount('#mount');
     const nextTick = () => new Promise(resolve => Vue.nextTick(resolve));

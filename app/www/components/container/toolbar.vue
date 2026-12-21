@@ -1,5 +1,5 @@
 <template>
-    <md-toolbar class="md-primary">
+    <md-toolbar class="md-primary" :class="{ 'status-toolbar': dashboardPage || debugDataPage }">
         <span class="md-title">EVNotify</span>
         <div class="md-toolbar-section-end" v-if="dashboardPage || debugDataPage">
             <md-button class="md-icon-button" v-if="inStandbyMode" @click="disableStandbyMode()">
@@ -16,6 +16,9 @@
             </md-button>
             <md-button v-if="dashboardPage && debugBuild" class="md-icon-button" @click="openDebugData()">
                 <img :src="debugIcon" />
+            </md-button>
+            <md-button class="md-icon-button" :aria-label="supportLabel" @click="$router.push('/support')">
+                <img src="icons/white/gift.svg" alt="" />
             </md-button>
         </div>
         <div class="md-toolbar-section-end" v-if="settingsPage || logPage || debugSettingsPage">
@@ -40,6 +43,7 @@
 <script>
 import eventBus from './../modules/event.vue';
 import storage from './../modules/storage.vue';
+    import translation from './../modules/translation.vue';
 import isDebugBuild from './../../js/build-mode.js';
 
 export default {
@@ -48,6 +52,7 @@ export default {
             forceSyncModes: false,
             inStandbyMode: false,
             debugBuild: isDebugBuild(),
+                supportLabel: translation.translate('SUPPORT_TITLE'),
             debugIcon: 'icons/white/bug_report.svg',
             bluetoothIcon: 'icons/white/bluetooth_disabled.svg',
             syncIcon: 'icons/white/sync_disabled.svg',
@@ -63,6 +68,7 @@ export default {
         logPage() { return this.$route.path === '/log'; }
     },
     methods: {
+            translateSupportLabel() { this.supportLabel = translation.translate('SUPPORT_TITLE'); },
         onBluetoothChanged(state) { this.bluetoothIcon = 'icons/white/bluetooth_' + state + '.svg'; },
         onSyncChanged(state) { this.syncIcon = 'icons/white/sync_' + state + '.svg'; },
         onSyncModeChanged(state) { this.syncModeIcon = 'icons/white/cloud_' + state + '.svg'; },
@@ -104,6 +110,7 @@ export default {
         eventBus.$on('syncModeChanged', this.onSyncModeChanged);
         eventBus.$on('standby', this.onStandby);
         eventBus.$on('wakeup', this.onWakeup);
+            eventBus.$on('settings_languageChanged', this.translateSupportLabel);
     },
     beforeDestroy() {
         eventBus.$off('bluetoothChanged', this.onBluetoothChanged);
@@ -111,6 +118,21 @@ export default {
         eventBus.$off('syncModeChanged', this.onSyncModeChanged);
         eventBus.$off('standby', this.onStandby);
         eventBus.$off('wakeup', this.onWakeup);
+            eventBus.$off('settings_languageChanged', this.translateSupportLabel);
     }
 }
 </script>
+<style scoped>
+    .status-toolbar .md-title {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    @media (max-width: 380px) {
+        .status-toolbar .md-icon-button {
+            margin: 0;
+        }
+    }
+</style>

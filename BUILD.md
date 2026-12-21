@@ -70,6 +70,29 @@ npm run build:android:release -- -- --packageType=apk
   platforms/android/app/build/outputs/apk/release/app-release-unsigned.apk
 ```
 
+### Play Console setup for voluntary support
+
+For `com.evnotify.app`, activate these one-time products with one standard Buy
+purchase option each. Use EUR base prices and enable the regions where the app
+offers contributions. The support page displays the localized price from Play.
+
+| Product ID | EUR base price |
+| --- | ---: |
+| `evnotify_support_02` | €2.00 |
+| `evnotify_support_05` | €5.00 |
+| `evnotify_support_10` | €10.00 |
+| `evnotify_support_20` | €20.00 |
+| `evnotify_support_50` | €50.00 |
+
+Upload a build with an unused Android version code to the internal track and
+install it through Google Play with a license tester. Check cancellation, a
+delayed payment, and buying the same tier twice after consumption. Open the
+support page and Play checkout during live Bluetooth monitoring and verify
+that charging updates continue. The payments support the project voluntarily
+and unlock no features or perks. Confirm the products' eligibility under the
+[Google Play payments policy](https://support.google.com/googleplay/android-developer/answer/9858738)
+before making them available in production.
+
 ### EVNotify 2.8.3 release validation
 
 Users verified real-car Bluetooth and background polling, legacy-account upgrades, Play internal testing, and the release smoke test. The earlier local checks are documented in the [background polling validation record](BACKGROUND_POLLING_VALIDATION.md) and the [credential recovery validation record](DEVICE_RECOVERY_VALIDATION.md).

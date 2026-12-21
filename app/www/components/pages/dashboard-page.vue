@@ -968,7 +968,10 @@
                             navigator.app.exitApp();
                         }
                     }, disconnected => navigator.app.exitApp());
-                } else navigator.app.backHistory();
+            } else if (self.$route.meta.monitoringView === 'support') {
+                e.preventDefault();
+                eventBus.$emit('supportBackRequested');
+            } else navigator.app.backHistory();
             });
             // listen to obd2Data (we can not use once here)
             eventBus.$off('obd2Data');

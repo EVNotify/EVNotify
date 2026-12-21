@@ -188,6 +188,6 @@ describe('Live OBD debug routing', function() {
         f.eventBus.$emit('obd2DebugDataLive');
         assert.strictEqual(debugNotifications, 2);
         assert.strictEqual(f.eventBus._events.bluetoothChanged.length, 1);
-        assert.strictEqual(f.eventBus._events.settings_languageChanged.length, 1);
+        assert.strictEqual(f.eventBus._events.settings_languageChanged.length, 2);
     });
 });
