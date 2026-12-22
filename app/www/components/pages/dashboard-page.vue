@@ -9,18 +9,18 @@
                 <v-card>
                     <v-card-title primary-title>
                     <div class="upper-part">
-                        <div class="progress-cycle-container left">
+                        <div class="progress-cycle-container left" :class="{ 'soc-only': isAudiEtron }">
                         <v-progress-circular :rotate="-90" :size="100" :width="15"
-                            :value="(obd2Data.SOC_DISPLAY || obd2Data.SOC_BMS) || 0" :color="cycleColor">
+                            :value="displayedSoc || 0" :color="cycleColor">
                             <div class="progress-cycle-text-container">
-                            <p>{{ (obd2Data.SOC_DISPLAY || obd2Data.SOC_BMS) || 0 }} %</p>
-                            <v-icon color="primary" v-if="obd2Data.CHARGING">flash_on</v-icon>
+                            <p>{{ isAudiEtron && displayedSoc == null ? '—' : (displayedSoc || 0) + ' %' }}</p>
+                            <v-icon color="primary" v-if="!isAudiEtron && obd2Data.CHARGING">flash_on</v-icon>
                             </div>
                         </v-progress-circular>
-                        <p class="caption progress-cycle-text" v-if="obd2Data.SOC_DISPLAY">{{ translated.SOC_DISPLAY }}</p>
+                        <p class="caption progress-cycle-text" v-if="isAudiEtron || obd2Data.SOC_DISPLAY">{{ translated.SOC_DISPLAY }}</p>
                         <p class="caption progress-cycle-text" v-else>{{ translated.SOC_BMS }}</p>
                         </div>
-                        <div class="progress-cycle-container right">
+                        <div class="progress-cycle-container right" v-if="!isAudiEtron">
                         <v-list>
                             <v-list-tile>
                             <v-list-tile-action>
@@ -62,7 +62,12 @@
                         {{ dataOutdatedMessage }}<br>
                         <small>{{ dataOutdatedMessageTimestamp }}</small>
                     </v-alert>
-                    <div class="bottom-part">
+                    <v-btn v-if="audiCanMonitor" flat color="primary"
+                        :disabled="audiMonitoringState === 'stopping' || audiMonitoringState === 'blocked'"
+                        @click="toggleAudiMonitoring">
+                        {{ audiMonitoringState === 'active' ? translated.AUDI_ETRON_STOP : translated.AUDI_ETRON_START }}
+                    </v-btn>
+                    <div class="bottom-part" v-if="!isAudiEtron">
                         <v-list two-line>
                         <v-subheader>{{ translated.CONNECTION }}</v-subheader>
                         <v-list-tile>
@@ -235,6 +240,9 @@
             </v-layout>
         </div>
         <AMPERAE ref="AMPERA_E"></AMPERAE>
+
+        <AUDIETRON v-if="isAudiEtron && audiEtronApproval" ref="AUDI_ETRON_2022" :key="device"
+            @soc="onAudiSoc" @state="onAudiState" @monitoring-error="showAudiError"></AUDIETRON>
         <BOLTEV ref="BOLT_EV"></BOLTEV>
         <IONIQBEV ref="IONIQ_BEV"></IONIQBEV>
         <IONIQHEV ref="IONIQ_HEV"></IONIQHEV>
@@ -268,7 +276,9 @@
     import snackbar from './../modules/snackbar.vue';
     import bottomBar from './../container/bottom-bar.vue';
     import obdDebug from './../../js/obd-debug.js';
+    import audiEtronApproval from './../../js/audi-etron-approval.js';
     import AMPERAE from './../cars/AMPERA_E.vue';
+    import AUDIETRON from './../cars/AUDI_ETRON_2022.vue';
     import BOLTEV from './../cars/BOLT_EV.vue';
     import IONIQBEV from './../cars/IONIQ_BEV.vue';
     import IONIQHEV from './../cars/IONIQ_HEV.vue';
@@ -286,6 +296,9 @@
     import ENYAQIV80 from './../cars/ENYAQ_IV80.vue';
     import EGOLF from './../cars/E_GOLF.vue';
     import EUP from './../cars/E_UP.vue';
+
+    // Older handlers can keep a write timer after their dashboard is destroyed.
+    let anotherVehicleUsedBluetooth = false;
 
     export default {
         data() {
@@ -308,6 +321,8 @@
                 chargingStarted: 0,
                 chargingStartSOC: 0,
                 lastResponse: 0,
+                audiEtronApproval,
+                audiMonitoringState: 'idle',
                 obd2ErrorCount: 0,
                 consumption: 0,
                 supportedCars: ['IONIQ_BEV', 'IONIQ_HEV', 'IONIQ_PHEV', 'IONIQ_FL_EV', 'IONIQ_5', 'SOUL_EV', 'E_SOUL', 'AMPERA_E', 'BOLT_EV', 'KONA_EV', 'ZOE_Q210', 'ZOE_ZE50', 'NIRO_EV', 'ID_3', 'ID_4', 'ENYAQ_IV80', 'E_GOLF', 'E_UP'],
@@ -348,11 +363,25 @@
         },
         watch: {
             'initialized': 'initMessage',
-            'communicationEstablished': 'communicationMessage'
+            'communicationEstablished': 'communicationMessage',
+            $route(route) {
+                if (this.isAudiEtron && route.meta.monitoringView !== 'dashboard') this.stopAudiMonitoring();
+            }
         },
         computed: {
+            isAudiEtron() {
+                return this.car === 'AUDI_ETRON_2022';
+            },
+            audiCanMonitor() {
+                return this.isAudiEtron && !!this.audiEtronApproval && !!this.device &&
+                    this.$root.appPlatform === 'android' && this.$root.deviceReady &&
+                    typeof bluetoothSerial !== 'undefined' && this.syncMode !== 'download';
+            },
+            displayedSoc() {
+                return this.isAudiEtron ? this.obd2Data.SOC_DISPLAY : this.obd2Data.SOC_DISPLAY || this.obd2Data.SOC_BMS;
+            },
             cycleColor() {
-                const soc = this.obd2Data.SOC_DISPLAY || this.obd2Data.SOC_BMS;
+                const soc = this.displayedSoc;
 
                 if (soc < 15) return 'red';
                 else if (soc < 30) return 'orange';
@@ -510,6 +539,7 @@
             },
             pushData(callback) {
                 var self = this;
+                const session = self.watchSession;
                 var extendedFieldMap = {
                     SOH: 'soh',
                     CHARGING: 'charging',
@@ -542,10 +572,11 @@
                     akey: storage.getValue('akey'),
                     token: storage.getValue('token'),
                     display: self.obd2Data.SOC_DISPLAY,
-                    bms: self.obd2Data.SOC_BMS
+                    bms: self.isAudiEtron ? undefined : self.obd2Data.SOC_BMS
                 }, false, err => {
+                    if (self.isAudiEtron && session !== self.watchSession) return;
                     self.syncEventEmitter(err, 'upload');
-                    if (!err) {
+                    if (!err && !self.isAudiEtron) {
                         http.sendRequest('POST', 'extended', extendedPayload, false, err => {
                             self.syncEventEmitter(err, 'upload');
                             if (typeof callback === 'function') callback(err);
@@ -555,18 +586,32 @@
             },
             pullData() {
                 var self = this;
+                const lastResponse = self.lastResponse;
+                const session = self.watchSession;
 
                 // get soc data
                 http.sendRequest('GET', 'soc', {
                     akey: storage.getValue('akey'),
                     token: storage.getValue('token')
                 }, false, (err, res) => {
-                    var baseData = self.$refs[self.car].getBaseData();
-
+                    if (self.isAudiEtron && session !== self.watchSession) return;
                     self.syncEventEmitter(err, 'download');
 
                     if (err || !res) return;
+                    if (self.isAudiEtron) {
+                        if (self.lastResponse !== lastResponse || !res.last_soc || res.last_soc < self.timestamp ||
+                            res.soc_display == null) return;
+                        const soc = Number(res.soc_display);
+                        if (!Number.isFinite(soc) || soc < 0 || soc > 100) return;
+
+                        Vue.set(self.obd2Data, 'SOC_DISPLAY', soc.toFixed(2));
+                        self.timestamp = res.last_soc;
+                        self.updateTimestamp();
+                        self.updateNotification(self.obd2Data.SOC_DISPLAY);
+                        return;
+                    }
                     // extend with base data
+                    var baseData = self.$refs[self.car].getBaseData();
                     Object.keys(baseData).forEach(key => Vue.set(self.obd2Data, key, baseData[key]));
                     // update soc info
                     Vue.set(self.obd2Data, 'SOC_DISPLAY', res.soc_display);
@@ -615,13 +660,32 @@
                 var self = this;
                 var session = ++self.watchSession;
                 if (self.debugSettings.forceSyncModes) self.syncMode = storage.getValue('lstSyncMode', 'download');
+
+                if (native.isCordova()) {
+                    if (self.push) native.subscribeToPushTopic(storage.getValue('token'));
+                    else native.unsubscribeFromPushTopic(storage.getValue('token'));
+                }
+
+                if (self.isAudiEtron) {
+                    if (self.debugSettings.forceSyncModes) eventBus.$on('forcedSyncMode', self.setAudiSyncMode);
+                    self.setAudiSyncMode(self.syncMode);
+                    return;
+                }
                 var startBluetoothWatch = () => {
                     self.showedBluetoothPermissionError = false;
                     native.setBluetoothMonitoringActive(self.syncMode !== 'download');
                     self.bluetoothInterval = setInterval(() => {
+                        if (AUDIETRON.bluetoothConnection.state !== 'idle') {
+                            if (AUDIETRON.bluetoothConnection.state === 'blocked' && !self.showedBluetoothError) {
+                                self.showedBluetoothError = true;
+                                self.showAudiError('AUDI_ETRON_RESTART_APP');
+                            }
+                            return;
+                        }
                         var proceed = () => {
-                            // wait, until currenct connect process finished
-                            if (self.isWaitingForConnect) return;
+                            if (session !== self.watchSession || self.syncMode === 'download' ||
+                                self.isWaitingForConnect || AUDIETRON.bluetoothConnection.state !== 'idle') return;
+                            anotherVehicleUsedBluetooth = true;
                             self.isWaitingForConnect = true;
                             bluetoothSerial.isConnected(connected => {
                                 self.isWaitingForConnect = self.showedBluetoothError = false;
@@ -792,12 +856,6 @@
                     }
                 };
 
-                // if push enabled, subscribe, otherwise unsubscribe
-                if (native.isCordova()) {
-                    if (self.push) native.subscribeToPushTopic(storage.getValue('token'));
-                    else native.unsubscribeFromPushTopic(storage.getValue('token'));
-                }
-
                 var startAfterBluetoothPermission = () => {
                     if (session !== self.watchSession) return;
                     // if device set and car supported, start watch
@@ -853,8 +911,54 @@
             communicationMessage() {
                 if (this.communicationEstablished) this.$refs.snackbar.setMessage('ESTABLISHED', false, 'success');
             },
+            toggleAudiMonitoring() {
+                if (!this.audiCanMonitor || this.$route.meta.monitoringView !== 'dashboard') return;
+                if (this.audiMonitoringState === 'active') return this.stopAudiMonitoring();
+                if (this.audiMonitoringState !== 'idle') return;
+                if (anotherVehicleUsedBluetooth) return this.showAudiError('AUDI_ETRON_RESTART_APP');
+                this.$refs.AUDI_ETRON_2022.start(this.device);
+            },
+            stopAudiMonitoring() {
+                const car = this.$refs.AUDI_ETRON_2022;
+                if (car) car.stopPolling();
+            },
+            setAudiSyncMode(mode) {
+                this.watchSession++;
+                this.syncMode = mode;
+                clearInterval(this.syncInterval);
+                if (!this.audiEtronApproval || this.audiCanMonitor) return;
+                this.stopAudiMonitoring();
+                this.pullData();
+                this.syncInterval = setInterval(() => this.pullData(), 10000);
+            },
+            onAudiState(state) {
+                this.audiMonitoringState = state;
+                if (state === 'active') return eventBus.$emit('bluetoothChanged', 'searching');
+                this.watchSession++;
+                this.communicationEstablished = false;
+                eventBus.$emit('bluetoothChanged', 'disabled');
+            },
+            showAudiError(message) {
+                this.$refs.snackbar.setMessage(message, false, 'warning');
+            },
+            onAudiSoc(soc) {
+                if (soc == null || !this.audiCanMonitor || this.audiMonitoringState !== 'active') return;
+                if (!this.communicationEstablished) eventBus.$emit('bluetoothChanged', 'connected');
+                Vue.set(this.obd2Data, 'SOC_DISPLAY', soc);
+                this.timestamp = this.lastResponse = Math.floor(Date.now() / 1000);
+                this.updateTimestamp();
+                this.updateNotification(soc);
+                this.communicationEstablished = true;
+                this.pushData();
+            },
             clear() {
                 this.watchSession++;
+                if (this.isAudiEtron) {
+                    eventBus.$off('forcedSyncMode', this.setAudiSyncMode);
+                    clearInterval(this.syncInterval);
+                    this.stopAudiMonitoring();
+                    return;
+                }
                 native.setBluetoothMonitoringActive(false);
                 clearInterval(this.bluetoothInterval);
                 clearInterval(this.syncInterval);
@@ -909,6 +1013,7 @@
             snackbar,
             toolbar,
             AMPERAE,
+            AUDIETRON,
             BOLTEV,
             IONIQBEV,
             IONIQHEV,
@@ -955,6 +1060,7 @@
                     native.disableBackgroundMode();
                     // end bluetooth connection, force standby mode
                     self.clear();
+                    if (self.isAudiEtron) return navigator.app.exitApp();
                     if (typeof bluetoothSerial === 'undefined') return navigator.app.exitApp();
                     bluetoothSerial.isConnected(connected => {
                         // emit forceStandby - on finish, close app
@@ -973,6 +1079,7 @@
             // listen to obd2Data (we can not use once here)
             eventBus.$off('obd2Data');
             eventBus.$on('obd2Data', function (data) {
+                if (self.isAudiEtron) return;
                 // update / extend local obd2 data - use Vue.set due to reactivity
                 Object.keys(data).forEach(key => Vue.set(self.obd2Data, key, data[key]));
                 var soc = self.obd2Data.SOC_DISPLAY || self.obd2Data.SOC_BMS;
@@ -1002,6 +1109,7 @@
             });
             eventBus.$off('obd2Error');
             eventBus.$on('obd2Error', function (error) {
+                if (self.isAudiEtron) return;
                 self.$refs.snackbar.setMessage('OBD2_ERROR', false, 'warning');
                 // disconnect from obd2 device - this seems to probably solve the issue when buffer is full (to force full re-init)
                 bluetoothSerial.disconnect(() => {
@@ -1011,6 +1119,7 @@
             // wakeup listener
             eventBus.$off('wakeup');
             eventBus.$on('wakeup', () => {
+                if (self.isAudiEtron) return;
                 self.$refs.snackbar.setMessage('STANDBY_MODE_DEACTIVATED', false, 'success');
                 self.communicationEstablished = self.initialized = false;
                 self.startWatch();
@@ -1072,6 +1181,10 @@
 .progress-cycle-container.left {
     padding-top: 16px;
     float: left;
+}
+
+.progress-cycle-container.left.soc-only {
+    width: 100%;
 }
 
 .progress-cycle-container.right {

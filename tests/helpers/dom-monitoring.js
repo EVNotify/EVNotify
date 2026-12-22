@@ -108,7 +108,10 @@ module.exports = async function fixture(initialRoute, buildInfo = { debug: true 
     const Car = component('app/www/components/cars/IONIQ_BEV.vue');
     Car.render = h => h('span');
     const Snackbar = { render: h => h('span'), methods: { setMessage() {} } };
-    const Dashboard = component('app/www/components/pages/dashboard-page.vue');
+    const Dashboard = component('app/www/components/pages/dashboard-page.vue', {
+        audiEtronApproval: load('app/www/js/audi-etron-approval.js'),
+        AUDIETRON: load('app/www/components/cars/AUDI_ETRON_2022.vue')
+    });
     Dashboard.name = 'DashboardPage';
     Dashboard.beforeCreate = () => created++;
     Dashboard.beforeDestroy = [Dashboard.beforeDestroy, () => destroyed++];

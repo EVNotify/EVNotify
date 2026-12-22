@@ -201,6 +201,9 @@
                                 <md-option value="SOUL_EV">{{ translated.SOUL_EV }}</md-option>
                                 <md-option value="E_SOUL">{{ translated.E_SOUL }}</md-option>
                                 <md-option value="AMPERA_E">{{ translated.AMPERA_E }}</md-option>
+                                <md-option v-if="audiEtronApproval" value="AUDI_ETRON_2022">
+                                    {{ translated.AUDI_ETRON_2022 }} {{ audiEtronApproval.variant }}
+                                </md-option>
                                 <md-option value="BOLT_EV">{{ translated.BOLT_EV }}</md-option>
                                 <md-option value="KONA_EV">{{ translated.KONA_EV }}</md-option>
                                 <md-option value="ZOE_Q210">{{ translated.ZOE_Q210 }}</md-option>
@@ -349,11 +352,13 @@
     import snackbar from './../modules/snackbar.vue';
     import settings from './../container/settings.vue';
     import bottomBar from './../container/bottom-bar.vue';
+    import audiEtronApproval from './../../js/audi-etron-approval.js';
 
     export default {
         data() {
             return {
                 translated: {},
+                audiEtronApproval,
                 settings: {},
                 devices: [],
                 bluetoothPermissionGranted: true,
@@ -440,6 +445,10 @@
             showCarMessage() {
                 if (!this.settings.car) return this.carMessage = '';
                 switch (this.settings.car) {
+                    case 'AUDI_ETRON_2022':
+                        this.carMessage = translation.translate('AUDI_ETRON_SUPPORT');
+                        if (this.audiEtronApproval) this.carMessage += ' (' + this.audiEtronApproval.adapterModel + ').';
+                        break;
                     case 'IONIQ_HEV':
                     case 'IONIQ_PHEV':
                     case 'ZOE_Q210':
