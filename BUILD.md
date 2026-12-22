@@ -80,6 +80,14 @@ Users verified real-car Bluetooth and background polling, legacy-account upgrade
 - A `before_compile` hook regenerates `js/build-info.js` in the prepared Android assets on every build or compile. Browser builds and shared source assets default to disabled. The `DEBUG` variable in `client.js` does not override this restriction. Use the Cordova commands above so this hook runs when switching build types.
 - The separate hidden debug settings page remains available in release builds.
 
+## Audi e-tron (2022) experimental release gate
+
+The profile defaults to unavailable in setup, settings and the dashboard. Use an isolated bench build with a candidate approval for the checks below. Keep the release value in [audi-etron-approval.js](app/www/js/audi-etron-approval.js) unset until validation is recorded for one specific vehicle variant and adapter hardware and firmware.
+
+- Capture outbound traffic on the bench through initial connection, repeated reads and teardown. Each diagnostic request must be the ISO-TP single frame `03 22 08 D2` on CAN ID `7E0` at 500 kbit/s, with only transport padding after the payload. Check disconnect, malformed and absent replies, app backgrounding, standby and switching profiles. No new request may be issued after stopping, and the next request must require an explicit start.
+- After the bench check, confirm the SoC against the instrument cluster on the target 2022 variant while awake and during a stationary charge. Check for new diagnostic faults and confirm normal sleep and 12 V draw after polling stops. Record the vehicle variant and software, adapter model and firmware, Android build, and the observed `ATWS` banner. The banner is a firmware check and can be copied by other adapters, so test the hardware named in the profile.
+- Enable the profile by recording the validated `variant`, `adapterModel`, and exact `adapterBanner` in the approval module. Keep issue #250 open for the other model years and variants. [Source captures and license](https://github.com/OBDb/Audi-e-tron/tree/1dfc155cb107ece88b8ee7408fb0307436311baf)
+
 ## Android Bluetooth background monitoring
 
 - The SOC notification is silent by default (no sound or vibration), and SOC updates do not alert repeatedly. Background mode uses one service notification even if the hidden persistent-notification setting is also enabled; its saved legacy notification is canceled. With background mode off, the hidden option can still show a separate silent SOC status notification.

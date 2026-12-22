@@ -34,6 +34,7 @@ function fixture(saved = {}, platform = 'android') {
             globals[match[1]] = { render: h => h('div'), methods: { setMessage() {} } };
         }
         Object.assign(globals, {
+            audiEtronApproval: load('app/www/js/audi-etron-approval.js'),
             window: dom.window, storage, eventBus, RESTURL: 'https://evnotify.test/',
             translation: { translatePage: () => ({ BLUETOOTH_BACKGROUND_MONITORING: 'Background Bluetooth',
                 BLUETOOTH_BACKGROUND_MONITORING_DESCRIPTION: 'Continue while locked; shows a notification.' }) },
